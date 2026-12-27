@@ -1354,7 +1354,7 @@ input[type='checkbox'] {
   letter-spacing: -0.055em;
   line-height: 1.18;
 }
-.signIn p {
+.signIn > section > p {
   margin: 11px 0 28px;
 }
 .credentials {
