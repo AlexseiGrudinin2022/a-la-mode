@@ -10,7 +10,6 @@ import java.io.ByteArrayInputStream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
-import ru.lookbook.dto.ImageFormat;
 
 /** Реализует операции над объектами в закрытом бакете MinIO. */
 @Repository
@@ -31,15 +30,15 @@ public class MinioObjectRepository implements ObjectRepository {
     }
   }
 
-  /** Загружает изображение с указанием его формата. */
+  /** Загружает объект с указанием его формата. */
   @Override
-  public void put(String bucket, String key, byte[] bytes) {
+  public void put(String bucket, String key, byte[] bytes, String mediaType) {
     try {
       client.putObject(
           PutObjectArgs.builder()
               .bucket(bucket)
               .object(key)
-              .contentType(ImageFormat.of(bytes).mediaType)
+              .contentType(mediaType)
               .stream(new ByteArrayInputStream(bytes), bytes.length, -1)
               .build());
     } catch (Exception e) {
@@ -49,9 +48,9 @@ public class MinioObjectRepository implements ObjectRepository {
 
   /** Получает исходные байты объекта по ключу. */
   @Override
-  public byte[] read(String bucket, String key) {
+  public byte[] read(String bucket, String key, int limit) {
     try (var data = client.getObject(GetObjectArgs.builder().bucket(bucket).object(key).build())) {
-      return data.readAllBytes();
+      return data.readNBytes(limit);
     } catch (Exception e) {
       throw new IllegalStateException("MinIO read failed", e);
     }

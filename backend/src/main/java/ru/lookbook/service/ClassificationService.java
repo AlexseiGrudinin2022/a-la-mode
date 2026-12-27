@@ -1,8 +1,6 @@
 package ru.lookbook.service;
 
 import ai.onnxruntime.OrtException;
-import ai.onnxruntime.OrtSession;
-import jakarta.annotation.PreDestroy;
 import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -29,14 +27,13 @@ class ClassificationService {
   private static final float[] CHANNEL_MEAN = new float[] {.48145466f, .4578275f, .40821073f};
   private static final float[] CHANNEL_STD = new float[] {.26862954f, .26130258f, .27577711f};
 
-  private final OrtSession classifier;
   private final Map<float[], Kind> vectors = new LinkedHashMap<>();
   private final List<float[]> distractors = new ArrayList<>();
   private final List<float[]> croppedTops = new ArrayList<>();
 
   private final Map<String, float[]> scenes = new HashMap<>();
 
-  ClassificationService() throws OrtException, IOException {
+  ClassificationService() throws IOException {
     try (var lines =
         new BufferedReader(
             new InputStreamReader(
@@ -62,30 +59,24 @@ class ClassificationService {
         }
       }
     }
-    classifier = ImageTensor.openSession(CLIP_MODEL);
-  }
-
-  /** Освобождает сеанс модели при остановке приложения. */
-  @PreDestroy
-  void close() throws OrtException {
-    classifier.close();
   }
 
   /** Оценивает преимущество сцены с человеком над предметной съёмкой. */
-  double personScore(BufferedImage original) throws OrtException {
-    var visual = embedding(original);
+  double personScore(ModelSessions models, BufferedImage original) throws OrtException {
+    var visual = embedding(models, original);
     return (dot(visual, scenes.get("WORN")) - dot(visual, scenes.get("FLAT")))
         / Math.sqrt(dot(visual, visual));
   }
 
   /** Получает вектор признаков снимка с нормализацией каналов модели. */
-  private float[] embedding(BufferedImage image) throws OrtException {
-    return ((float[][]) ImageTensor.infer(classifier, image, 224, CHANNEL_MEAN, CHANNEL_STD))[0];
+  private float[] embedding(ModelSessions models, BufferedImage image) throws OrtException {
+    return ((float[][]) ImageTensor.infer(
+        models.get(CLIP_MODEL), image, 224, CHANNEL_MEAN, CHANNEL_STD))[0];
   }
 
   /** Выбирает тип вещи с учётом способа выделения объекта. */
-  Kind classify(BufferedImage image, boolean filterObjects) throws OrtException {
-    var visual = embedding(image);
+  Kind classify(ModelSessions models, BufferedImage image, boolean filterObjects) throws OrtException {
+    var visual = embedding(models, image);
     var best =
         Collections.max(
             vectors.entrySet(), Comparator.comparingDouble(e -> dot(visual, e.getKey())));
