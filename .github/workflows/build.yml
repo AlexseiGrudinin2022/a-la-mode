@@ -1,0 +1,156 @@
+name: Build and release
+on:
+  push:
+    branches: [develop, master]
+  pull_request:
+    branches: [develop, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      backend: ${{ steps.paths.outputs.backend }}
+      frontend: ${{ steps.paths.outputs.frontend }}
+      android: ${{ steps.paths.outputs.android }}
+      windows: ${{ steps.paths.outputs.windows }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: paths
+        run: python3 .github/changes.py
+
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: docker build --provenance=false --sbom=false --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --target registry -t local:backend backend
+      - if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master')
+        run: bash .github/publish-image.sh backend
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: docker build --provenance=false --sbom=false --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t local:frontend frontend
+      - if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master')
+        run: bash .github/publish-image.sh frontend
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+        with:
+          gradle-version: '8.13'
+          cache-disabled: true
+      - run: test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+      - run: gradle -p clients/android --no-daemon testReleaseUnitTest lintRelease assembleRelease -PclientBuild="$GITHUB_RUN_NUMBER"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unsigned
+          if-no-files-found: error
+          path: clients/android/build/outputs/apk/release/ALaMode-release-unsigned.apk
+          retention-days: 2
+
+  windows:
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.405'
+      - run: dotnet run --project clients/windows-tests -c Release
+      - run: ./clients/windows/build.ps1 -BuildNumber $env:GITHUB_RUN_NUMBER
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows
+          if-no-files-found: error
+          path: |
+            dist/windows/ALaMode.exe
+            dist/windows/Windows-Licenses.txt
+
+  release:
+    needs: [android, windows]
+    if: >-
+      always() && !cancelled() && github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master') &&
+      (needs.android.result == 'success' || needs.windows.result == 'success') &&
+      needs.android.result != 'failure' && needs.windows.result != 'failure'
+    runs-on: ubuntu-24.04
+    concurrency: release-${{ github.ref }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - if: needs.windows.result == 'success'
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: windows
+          path: dist
+      - if: needs.android.result == 'success'
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: unsigned
+          path: input
+      - name: Ensure signing tools
+        if: needs.android.result == 'success'
+        run: test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+      - name: Sign and verify APK
+        if: needs.android.result == 'success'
+        shell: bash
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$key"
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$signer" sign --ks "$key" --ks-key-alias alamode --ks-pass env:ANDROID_KEY_PASSWORD \
+            --out dist/ALaMode.apk input/ALaMode-release-unsigned.apk
+          "$signer" verify --verbose --print-certs dist/ALaMode.apk
+          cp clients/android/Android-Licenses.txt dist/
+      - name: Publish clients and checksums
+        run: bash .github/release.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
