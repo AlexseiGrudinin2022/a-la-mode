@@ -1,0 +1,15 @@
+# Дополнение к docker-compose.yml для запуска образов из GitHub Packages.
+services:
+  backend:
+    image: ghcr.io/alexseigrudinin2022/a-la-mode-backend:${CHANNEL:-master}
+    volumes:
+      - model-cache:/app/models
+      - climate-cache:/app/src/main/resources
+    healthcheck:
+      start_period: 15m
+  nginx:
+    image: ghcr.io/alexseigrudinin2022/a-la-mode-frontend:${CHANNEL:-master}
+
+volumes:
+  model-cache:
+  climate-cache:

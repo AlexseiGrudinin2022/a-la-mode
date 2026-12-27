@@ -4,6 +4,7 @@
 !config/checkstyle.xml
 !build-tools/ClimateGrid.java
 !build-tools/prepare-models.sh
+!build-tools/start-registry.sh
 !models/*.onnx
 !models/models.lock
 !models/LICENSE-*.txt
