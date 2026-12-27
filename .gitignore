@@ -41,3 +41,17 @@ __pycache__/
 *.iml
 .DS_Store
 Thumbs.db
+
+# Standalone Android and Windows clients
+/clients/android/.gradle/
+/clients/android/build/
+/clients/android/local.properties
+/clients/*/bin/
+/clients/*/obj/
+/clients/windows/.vs/
+*.apk
+*.aab
+*.idsig
+*.keystore
+*.exe
+*.user

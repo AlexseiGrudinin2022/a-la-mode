@@ -1,0 +1,34 @@
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+android {
+    namespace 'ru.alamode.wardrobe'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'ru.alamode.wardrobe'
+        minSdk 26
+        targetSdk 36
+        def buildNumber = providers.gradleProperty('clientBuild').getOrElse('0').toInteger()
+        versionCode 1 + buildNumber
+        versionName "1.0.${buildNumber}"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    testImplementation 'junit:junit:4.13.2'
+}

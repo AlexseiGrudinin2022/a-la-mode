@@ -51,6 +51,10 @@ services:
     restart: unless-stopped
   backend:
     build: ./backend
+    develop:
+      watch:
+        - action: rebuild
+          path: ./backend
     depends_on:
       db:
         condition: service_healthy
@@ -72,6 +76,10 @@ services:
     restart: unless-stopped
   nginx:
     build: ./frontend
+    develop:
+      watch:
+        - action: rebuild
+          path: ./frontend
     environment:
       APP_DOMAIN: ${APP_DOMAIN:-lika.mistress}
       NGINX_ENVSUBST_FILTER: "^APP_DOMAIN$"
