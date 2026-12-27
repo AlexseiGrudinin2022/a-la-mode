@@ -134,6 +134,8 @@ Rename-Item -LiteralPath db/transfer -NewName lookbook
 
 ## Разработка
 
+[План перехода на реактивные сервисы](TODO.md) содержит этапы работ, карту исходного кода и проверки для чистого клона. Ниже описана текущая версия приложения.
+
 Клиент использует React 19 и TypeScript, сервер — Spring Boot 3.5, Java 21, Maven и PostgreSQL 16. Зависимости устанавливаются внутри Docker. Полная пересборка запускает JUnit, Checkstyle, PMD, Vitest и проверку типов.
 
 ```sh
