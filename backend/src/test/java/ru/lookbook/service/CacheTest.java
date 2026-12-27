@@ -22,7 +22,9 @@ class CacheTest {
   void existingObservationDoesNotEvictAnotherPoint() throws Exception {
     var page = Mockito.mock(YandexPageService.class);
     Mockito.when(page.read(Mockito.anyDouble(), Mockito.anyDouble())).thenReturn(15);
-    var observations = new ObservationService(page, Mockito.mock(YandexApiService.class));
+    var observations =
+        new ObservationService(
+            page, Mockito.mock(YandexApiService.class), java.time.Clock.systemUTC());
     try {
       for (int i = 0; i < ObservationService.CAPACITY; i++) {
         assertEquals(15, observations.current(point(i)).temperature());

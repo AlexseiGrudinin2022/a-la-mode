@@ -325,7 +325,7 @@ export function Stylist({ saved, demo, close, purchases, order, refresh, add, ci
                   <>
                     <button
                       className="btn"
-                      disabled={busy}
+                      disabled={busy || (weather && forecast.disabled)}
                       onClick={() => generate((variant + 1) % LIMITS.variants)}
                     >
                       <RefreshCw />

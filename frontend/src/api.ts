@@ -34,6 +34,7 @@ export type Preview = { projection?: Projection; draft: string; image: string; k
 export type Product = { id: string; name: string; url: string; search: string; reason: string }
 export type Season = 'WINTER' | 'SPRING' | 'SUMMER' | 'AUTUMN'
 export type Weather = {
+  refreshInSeconds: number
   source: string
   average: number
   date: string

@@ -185,7 +185,8 @@ public final class Model {
       String time,
       int average,
       String source,
-      String date) {}
+      String date,
+      long refreshInSeconds) {}
 
   /** Состав образа, условия и рекомендации покупок. */
   public record Look(

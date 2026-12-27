@@ -1,9 +1,10 @@
-import { LIMITS, INTERVAL_MS, WEATHER_LINKS } from './constants'
-import { useState, useEffect, useRef, useContext } from 'react'
+import { LIMITS, WEATHER_LINKS } from './constants'
+import { useState, useEffect, useContext } from 'react'
 import { Snowflake, Sun, Leaf, Flower2, MapPin, CloudSun, RefreshCw, LocateFixed } from 'lucide-react'
 import { api, message, type Weather, type Look, type Season } from './api'
 import { Network } from './Network'
 import { useCatalog } from './common'
+import { followWeather, locate } from './weatherRefresh'
 
 export const seasons = {
   WINTER: { name: 'Зима', Icon: Snowflake },
@@ -37,102 +38,66 @@ export function useWeather({ city, rememberCity, skip }: ForecastProps & { skip:
   const [invalid, setInvalid] = useState(false)
   const [loading, setLoading] = useState(!skip && cfg.temperature == null)
   const [expanded, toggle] = useState(false)
-  const sequence = useRef(0)
-  const mode = useRef<'auto' | 'manual' | 'city' | 'location'>(city ? 'city' : 'auto')
-  const point = useRef<{ latitude: number; longitude: number } | undefined>(undefined)
-  function apply(data: Weather) {
-    setTemperature(String(data.temperature))
-    setSeason(data.season)
-    setInvalid(false)
-    setWeather(data)
-    setRemembered(data)
-  }
-  function average(data = remembered ?? cfg.normal) {
-    apply({ ...data, source: 'NORMAL', temperature: data.average, time: '' })
-  }
-  async function lookup(text: string, explicit = false) {
-    const id = ++sequence.current
-    setLoading(true)
-    setError('')
-    let name = text
-    try {
-      if (!text) {
-        if (!point.current && navigator.geolocation && window.isSecureContext) {
-          try {
-            const coords = await new Promise<GeolocationCoordinates>((resolve, reject) =>
-              navigator.geolocation.getCurrentPosition((p) => resolve(p.coords), reject, {
-                timeout: INTERVAL_MS.geolocation,
-                maximumAge: INTERVAL_MS.positionAge,
-                enableHighAccuracy: false,
-              }),
-            )
-            if (id !== sequence.current) return
-            point.current = {
-              latitude: Number(coords.latitude.toFixed(2)),
-              longitude: Number(coords.longitude.toFixed(2)),
-            }
-          } catch {
-            if (id !== sequence.current) return
-          }
-        }
-        if (!point.current) {
-          if (explicit) setError('Геопозиция недоступна. Разрешите доступ на HTTPS или выберите город.')
-          if (!cfg.city) {
-            average(cfg.normal)
-            if (!explicit) setError('Геопозиция недоступна. Укажите город для местной погоды.')
-            toggle(explicit)
-            return
-          }
-          name = cfg.city
-        }
-      }
-      if (connection === 'server') {
-        average()
-        return
-      }
-      const data = await api<Weather>('weather', 'POST', {
-        ...(name ? { city: name } : point.current),
-        offset: -new Date().getTimezoneOffset(),
-        offline: connection !== 'ok' || !navigator.onLine,
-      })
-      if (id !== sequence.current) return
-      apply(data)
-      if (explicit && (text || point.current)) {
-        mode.current = text ? 'city' : 'location'
-        rememberCity(text)
-      }
-      toggle(false)
-    } catch (e) {
-      if (id !== sequence.current) return
-      average()
-      setError(message(e))
-      toggle(true)
-    } finally {
-      if (id === sequence.current) setLoading(false)
-    }
-  }
-  useEffect(() => {
-    if (skip || mode.current === 'manual') return
-    if (mode.current === 'auto' && cfg.temperature != null && connection === 'ok') {
-      setSeason(cfg.season)
-      setTemperature(String(cfg.temperature))
-      setWeather(undefined)
-      setLoading(false)
-    } else {
-      void lookup(mode.current === 'city' ? city : '')
-    }
-    return () => {
-      sequence.current++
-    }
-  }, [connection, skip])
+  // null означает ручные условия. Пустая строка запрашивает координаты устройства.
+  const [target, setTarget] = useState<{ city: string } | null>(
+    city || cfg.temperature == null ? { city } : null,
+  )
+  const [fixed, setFixed] = useState(!target)
   function manual() {
-    mode.current = 'manual'
-    sequence.current++
+    setTarget(null)
+    setFixed(false)
     setLoading(false)
     setWeather(undefined)
     setError('')
-    rememberCity('')
+    setInvalid(false)
   }
+  function lookup(name: string) {
+    setLoading(true)
+    setFixed(false)
+    toggle(false)
+    setTarget({ city: name })
+  }
+
+  useEffect(() => {
+    if (skip || !target) return
+    let fallback = remembered ?? cfg.normal
+    return followWeather(async (active) => {
+      setLoading(true)
+      setError('')
+      try {
+        const coords = target.city ? undefined : await locate()
+        if (!active()) return
+        const place = coords ?? { city: target.city || cfg.city }
+        if (!target.city && !coords) {
+          setError('Место не определено. Чтобы сменить город, нажмите «По городу».')
+        }
+        const data = await api<Weather>('weather', 'POST', {
+          ...place,
+          offset: -new Date().getTimezoneOffset(),
+          offline: connection === 'internet' || !navigator.onLine,
+        })
+        if (!active()) return
+        setTemperature(String(data.temperature))
+        setSeason(data.season)
+        setInvalid(false)
+        setWeather(data)
+        fallback = data
+        setRemembered(data)
+        rememberCity(target.city)
+        return data.refreshInSeconds
+      } catch (e) {
+        if (!active()) return
+        setTemperature(String(fallback.average))
+        setSeason(fallback.season)
+        setInvalid(false)
+        setWeather({ ...fallback, source: 'NORMAL', temperature: fallback.average, time: '' })
+        setError(message(e))
+        return fallback.refreshInSeconds
+      } finally {
+        if (active()) setLoading(false)
+      }
+    })
+  }, [target, connection, skip, cfg.city])
   const fields = (
     <section className="weather" aria-label="Погода">
       <div className="row space">
@@ -146,10 +111,7 @@ export function useWeather({ city, rememberCity, skip }: ForecastProps & { skip:
             aria-label="По геопозиции"
             title="По геопозиции"
             className="cityToggle"
-            onClick={() => {
-              point.current = undefined
-              void lookup('', true)
-            }}
+            onClick={() => lookup('')}
           >
             <LocateFixed size={17} />
           </button>
@@ -169,7 +131,7 @@ export function useWeather({ city, rememberCity, skip }: ForecastProps & { skip:
           className="row"
           onSubmit={(e) => {
             e.preventDefault()
-            void lookup(query.trim(), true)
+            lookup(query.trim())
           }}
         >
           <label className="grow">
@@ -197,6 +159,7 @@ export function useWeather({ city, rememberCity, skip }: ForecastProps & { skip:
             onChange={(e) => {
               manual()
               setSeason(e.currentTarget.value as Season)
+              setTemperature('')
             }}
           >
             {Object.entries(seasons).map(([id, opt]) => (
@@ -229,6 +192,20 @@ export function useWeather({ city, rememberCity, skip }: ForecastProps & { skip:
           Введите целое число от {LIMITS.temperatureMin} до +{LIMITS.temperatureMax} °C.
         </small>
       )}
+      {!target && (
+        <div className="weatherManual">
+          <small>
+            {fixed
+              ? 'Условия заданы администратором'
+              : temperature === ''
+                ? 'Подбор по сезону'
+                : 'Температура задана вручную'}
+          </small>
+          <button type="button" className="cityToggle" onClick={() => lookup(city)}>
+            <RefreshCw size={15} /> Погода сейчас
+          </button>
+        </div>
+      )}
       {loading ? (
         <small role="status">Узнаём погоду…</small>
       ) : (
@@ -239,11 +216,7 @@ export function useWeather({ city, rememberCity, skip }: ForecastProps & { skip:
               {weather.source === 'NORMAL'
                 ? 'средняя на ' + weather.date.split('-').reverse().join('.')
                 : weather.time}
-              <button
-                type="button"
-                aria-label="Обновить погоду"
-                onClick={() => void lookup(mode.current === 'city' ? city : '')}
-              >
+              <button type="button" aria-label="Обновить погоду" onClick={() => lookup(target?.city ?? city)}>
                 <RefreshCw size={14} />
               </button>
             </span>
@@ -253,7 +226,7 @@ export function useWeather({ city, rememberCity, skip }: ForecastProps & { skip:
               </a>
             ) : (
               <a href={WEATHER_LINKS.yandex} target="_blank" rel="noopener noreferrer">
-                Яндекс Погода
+                {weather.source === 'YANDEX_API' ? 'Яндекс Погода · API' : 'Яндекс Погода'}
               </a>
             )}
           </small>

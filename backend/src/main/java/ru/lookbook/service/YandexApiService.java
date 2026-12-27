@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
 class YandexApiService {
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3),
       REQUEST_TIMEOUT = Duration.ofSeconds(6);
-  private static final URI ENDPOINT = URI.create("https://api.weather.yandex.ru/graphql/query");
+  static final URI ENDPOINT = URI.create("https://api.weather.yandex.ru/graphql/query");
   private static final String TEMPERATURE_PATH = "/data/weatherByPoint/now/temperature";
   private static final String QUERY = "{weatherByPoint(request:{lat:%s,lon:%s}){now{temperature}}}";
 
