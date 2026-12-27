@@ -1,0 +1,42 @@
+# Local configuration, credentials and development notes
+/.codex/
+/AGENTS.md
+.env
+.env.*
+!.env.example
+*.local
+*.local.md
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+.npmrc
+
+# Local data, archives and generated WorldClim grid
+/backend/src/main/resources/climate/monthly.bin.gz
+*.dump
+*.backup
+*.bak
+*.tar.gz
+*.zip
+/backups/
+/output/
+
+# Build and test results
+target/
+node_modules/
+dist/
+coverage/
+*.log
+*.tsbuildinfo
+*.class
+__pycache__/
+*.pyc
+
+# Editors and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

@@ -1,0 +1,362 @@
+import { API_BASE, LIMITS } from './constants'
+import { useState } from 'react'
+import {
+  ArrowUpRight,
+  Bookmark,
+  Check,
+  Plus,
+  RefreshCw,
+  ShoppingBag,
+  Sparkles,
+  Trash2,
+  Coffee,
+  Guitar,
+  Trees,
+  BriefcaseBusiness,
+  Heart,
+  PartyPopper,
+  Download,
+} from 'lucide-react'
+import { api, label, message, type Look, type Product, type Purchase } from './api'
+import { Conditions, useWeather, type ForecastProps } from './Weather'
+import { Dialog, Generate, useCatalog } from './common'
+
+type Actions = { purchases: Purchase[]; order: (p: Product, bought: boolean) => Promise<void> }
+
+const collage = (look: Look) => API_BASE + 'collages?items=' + look.items.map((i) => i.id).join(',')
+
+function Composition({ look }: { look: Look }) {
+  const [failed, fail] = useState(false)
+  const cfg = useCatalog()
+  return (
+    <section className="composition">
+      {failed ? (
+        <p role="alert">Коллаж недоступен. Обновите гардероб и попробуйте ещё раз.</p>
+      ) : (
+        <img
+          className="lookPicture"
+          src={collage(look)}
+          alt={'Коллаж · ' + label(cfg.occasions, look.occasion)}
+          onError={() => fail(true)}
+        />
+      )}
+      <div className="outfitInfo">
+        <h3>В образе</h3>
+        <ul>
+          {look.items.map((i) => (
+            <li key={i.id}>
+              <i style={{ background: cfg.colors.find((c) => c.id === i.color)?.group }} />
+              {i.name}
+            </li>
+          ))}
+        </ul>
+        <p>{look.tip}</p>
+        {!failed && (
+          <a
+            className="btn"
+            download={'a-la-mode-' + look.occasion.toLowerCase() + '.png'}
+            href={collage(look)}
+          >
+            <Download />
+            Скачать коллаж
+          </a>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function ProductLink({ p }: { p: Product }) {
+  return (
+    <div className="productInfo">
+      <strong>{p.name}</strong>
+      {p.reason && <p>{p.reason}</p>}
+      <div className="row links">
+        <a href={p.url} target="_blank" rel="noopener noreferrer">
+          На Ozon <ArrowUpRight size={15} />
+        </a>
+        <a href={p.search} target="_blank" rel="noopener noreferrer">
+          Найти аналоги
+        </a>
+      </div>
+    </div>
+  )
+}
+
+export function Purchases({
+  purchases,
+  order,
+  remove,
+  generate,
+}: Actions & { remove: (id: number) => void; generate: () => void }) {
+  return (
+    <section className="subpage">
+      <div className="row space">
+        <h2>
+          Покупки <span className="count">{purchases.length}</span>
+        </h2>
+        <Generate onClick={generate} />
+      </div>
+      {!purchases.length ? (
+        <div className="empty">
+          <ShoppingBag size={38} />
+          <h3>Список пока пуст</h3>
+          <p>Соберите образ и добавьте рекомендации из раздела «Что докупить».</p>
+        </div>
+      ) : (
+        <div className="purchaseList">
+          {purchases.map((row) => (
+            <article key={row.id} className={'row product ' + (row.bought ? 'bought' : '')}>
+              <input
+                type="checkbox"
+                aria-label={'Куплено — ' + row.product.name}
+                checked={row.bought}
+                onChange={() => order(row.product, !row.bought)}
+              />
+              <ProductLink p={row.product} />
+              <button className="icon danger" onClick={() => remove(row.id)} aria-label="Убрать из покупок">
+                <Trash2 />
+              </button>
+            </article>
+          ))}
+          <p>Проверьте размер, цену и наличие в карточке товара на Ozon.</p>
+        </div>
+      )}
+    </section>
+  )
+}
+
+export function Saved({
+  looks,
+  open,
+  generate,
+}: {
+  looks: Look[]
+  open: (look: Look) => void
+  generate: () => void
+}) {
+  const cfg = useCatalog()
+  return (
+    <section className="subpage">
+      <div className="row space">
+        <h2>
+          Мои образы <span className="count">{looks.length}</span>
+        </h2>
+        <Generate onClick={generate} />
+      </div>
+      {!looks.length ? (
+        <div className="empty">
+          <Bookmark size={38} />
+          <h3>Сохраните первый образ</h3>
+          <p>Выберите событие, соберите комплект и нажмите «Сохранить образ».</p>
+        </div>
+      ) : (
+        <div className="looks">
+          {looks.map((l) => (
+            <button key={l.id} onClick={() => open(l)} className="saved">
+              <img
+                loading="lazy"
+                className="savedLook"
+                alt={l.items.map((i) => i.name).join(', ')}
+                src={collage(l)}
+              />
+              <h3>{label(cfg.occasions, l.occasion)}</h3>
+              <Conditions look={l} />
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+const events: Record<string, typeof Coffee> = {
+  CAFE: Coffee,
+  CONCERT: Guitar,
+  WALK: Trees,
+  OFFICE: BriefcaseBusiness,
+  DATE: Heart,
+  PARTY: PartyPopper,
+}
+type Props = Actions &
+  ForecastProps & {
+    saved?: Look
+    demo: boolean
+    close: () => void
+    refresh: () => Promise<void>
+    add: () => void
+  }
+
+export function Stylist({ saved, demo, close, purchases, order, refresh, add, city, rememberCity }: Props) {
+  const forecast = useWeather({ city, rememberCity, skip: !!saved })
+  const cfg = useCatalog()
+  const enabled = cfg.occasions.filter((o) => o.group !== 'hidden')
+  const [event, select] = useState(saved?.occasion ?? enabled[0].id)
+  const [variant, setVariant] = useState(0)
+  const [look, show] = useState(saved)
+  const [busy, wait] = useState(false)
+  const [error, setError] = useState('')
+  const [confirm, ask] = useState(false)
+  const [same, notice] = useState(false)
+  async function run(action: () => Promise<void>) {
+    wait(true)
+    setError('')
+    try {
+      await action()
+    } catch (e) {
+      setError(message(e))
+    } finally {
+      wait(false)
+    }
+  }
+  function generate(n: number) {
+    void run(async () => {
+      const next = await api<Look>('suggestions', 'POST', {
+        occasion: event,
+        demo,
+        variant: n,
+        ...forecast.conditions,
+      })
+      notice(!!look && look.items.map((i) => i.id).join() === next.items.map((i) => i.id).join())
+      show(next)
+      setVariant(n)
+    })
+  }
+  function save() {
+    void run(async () => {
+      const result = await api<Look>('looks', 'POST', {
+        occasion: event,
+        demo,
+        season: look!.season,
+        temperature: look!.temperature,
+        items: look!.items.map((i) => i.id),
+      })
+      show(result)
+      await refresh()
+    })
+  }
+  function remove() {
+    void run(async () => {
+      await api('looks/' + look!.id, 'DELETE')
+      await refresh()
+      close()
+    })
+  }
+  return (
+    <Dialog
+      wide={!!look && !confirm}
+      title={confirm ? 'Удалить образ?' : look ? label(cfg.occasions, event) : 'Куда собираетесь?'}
+      close={close}
+    >
+      {error && <p role="alert">{error}</p>}
+      {confirm ? (
+        <>
+          <p>Все вещи останутся в гардеробе.</p>
+          <div className="row">
+            <button className="btn grow" onClick={() => ask(false)}>
+              Отмена
+            </button>
+            <button className="btn dark grow" disabled={busy} onClick={remove}>
+              Удалить
+            </button>
+          </div>
+        </>
+      ) : !look ? (
+        <>
+          <p>{demo ? 'Подбор из демогардероба' : 'Подбор из вашего гардероба'}</p>
+          <div className="columns events">
+            {enabled.map((o) => {
+              const Icon = events[o.id]
+              return (
+                <button key={o.id} aria-pressed={event === o.id} disabled={busy} onClick={() => select(o.id)}>
+                  <Icon />
+                  {o.label}
+                </button>
+              )
+            })}
+          </div>
+          {forecast.fields}
+          <button className="btn dark" disabled={busy || forecast.disabled} onClick={() => generate(0)}>
+            <Sparkles />
+            Собрать образ
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="row space lookWeather">
+            <Conditions look={look} />
+            {!look.id && (
+              <button
+                className="link"
+                onClick={() => {
+                  show(undefined)
+                  notice(false)
+                }}
+              >
+                Изменить условия
+              </button>
+            )}
+          </div>
+          {look.items.length ? (
+            <>
+              <Composition key={collage(look)} look={look} />
+              {same && <p role="status">Для этого события пока есть один вариант. Добавьте ещё вещи.</p>}
+              <div className="row actions">
+                {look.id ? (
+                  <>
+                    <span className="row">
+                      <Check />
+                      Образ сохранён
+                    </span>
+                    <button className="icon danger" aria-label="Удалить образ" onClick={() => ask(true)}>
+                      <Trash2 />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      className="btn"
+                      disabled={busy}
+                      onClick={() => generate((variant + 1) % LIMITS.variants)}
+                    >
+                      <RefreshCw />
+                      Другой вариант
+                    </button>
+                    <button className="btn dark grow" disabled={busy} onClick={save}>
+                      <Bookmark />
+                      Сохранить образ
+                    </button>
+                  </>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <p>Пока нет подходящих вещей. Добавьте их в гардероб или посмотрите предложения ниже.</p>
+              <button className="btn dark" onClick={add}>
+                <Plus />
+                Добавить вещь
+              </button>
+            </>
+          )}
+          <div className="suggestions">
+            <h3>Что докупить</h3>
+            {look.suggestions.length === 0 && <p>Для этого образа пока нет рекомендаций.</p>}
+            {look.suggestions.map((p) => {
+              const added = purchases.some((row) => row.product.id === p.id)
+              return (
+                <div className="row product" key={p.id}>
+                  <ProductLink p={p} />
+                  <button className="btn" disabled={added || busy} onClick={() => run(() => order(p, false))}>
+                    {added ? <Check /> : <Plus />}
+                    {added ? 'В списке' : 'В покупки'}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </>
+      )}
+    </Dialog>
+  )
+}

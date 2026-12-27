@@ -1,0 +1,21 @@
+# Only inputs used by Vite, Vitest and Nginx
+**
+!package.json
+!package-lock.json
+!index.html
+!tsconfig.json
+!vite.config.ts
+!nginx.conf
+!public/**
+!src/**
+**/.env*
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.log
+**/*.dump
+**/*.bak
+**/*.zip
+**/node_modules/
+**/dist/

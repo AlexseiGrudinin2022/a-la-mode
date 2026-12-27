@@ -1,0 +1,98 @@
+[
+  {
+    "id": "tee",
+    "name": "Белая футболка с длинным рукавом",
+    "match": "лонгслив|футбол",
+    "url": "https://www.ozon.ru/product/futbolka-svobodnyy-stil-oversayz-1-sht-1363513711/"
+  },
+  {
+    "id": "jeans",
+    "name": "Прямые синие джинсы",
+    "match": "джинс",
+    "url": "https://www.ozon.ru/product/dzhinsy-zhenskie-klassicheskie-pryamye-temno-sinie-indigo-vysokaya-posadka-5638563048/"
+  },
+  {
+    "id": "boots",
+    "name": "Чёрные челси",
+    "match": "челси|ботин",
+    "url": "https://www.ozon.ru/product/botinki-chelsi-kari-3291516819/"
+  },
+  {
+    "id": "bag",
+    "name": "Сумка кросс-боди",
+    "match": "сумк|кросс-боди",
+    "url": "https://www.ozon.ru/product/sumka-zhenskaya-cherez-plecho-naturalnaya-kozha-chernaya-kross-bodi-malenkaya-na-tsepochke-4100008601/"
+  },
+  {
+    "id": "belt",
+    "name": "Чёрный ремень",
+    "match": "ремен",
+    "url": "https://www.ozon.ru/product/remen-muzhskoy-chernyy-klassicheskiy-dlya-bryuk-i-dzhinsov-v-podarochnom-tubuse-stalnaya-4468750079/"
+  },
+  {
+    "id": "sneakers",
+    "name": "Белые кеды",
+    "match": "кед|кроссов",
+    "url": "https://www.ozon.ru/product/kedy-kari-sport-osennie-zhenskie-klassicheskie-belye-2364317167/"
+  },
+  {
+    "id": "pants",
+    "name": "Чёрные прямые брюки",
+    "match": "брюк",
+    "url": "https://www.ozon.ru/product/bryuki-pryamye-asentel-1761635737/"
+  },
+  {
+    "id": "shirt",
+    "name": "Белая рубашка",
+    "match": "рубаш",
+    "url": "https://www.ozon.ru/product/rubashka-elena-artemova-premium-2515230757/"
+  },
+  {
+    "id": "top",
+    "name": "Базовый чёрный топ",
+    "match": "топ",
+    "url": "https://www.ozon.ru/product/top-bordunova-bazovaya-kollektsiya-1-sht-1776955362/"
+  },
+  {
+    "id": "chain",
+    "name": "Серебристая цепочка",
+    "match": "цеп|колье",
+    "url": "https://www.ozon.ru/product/tsepochka-na-sheyu-muzhskaya-stalnaya-60sm-tolshchina-6mm-krupnaya-pletene-kolosok-modnaya-stilnaya-729642956/"
+  },
+  {
+    "id": "scarf",
+    "name": "Шёлковый платок",
+    "match": "платок|шарф",
+    "url": "https://www.ozon.ru/product/platok-shopis-shelkovyy-platok-na-golovu-i-sheyu-5711184375/"
+  },
+  {
+    "id": "choker",
+    "name": "Бархатный чокер",
+    "match": "чокер",
+    "url": "https://www.ozon.ru/product/choker-barhatnyy-chernyy-1-sm-812113248/"
+  },
+  {
+    "id": "cap",
+    "name": "Чёрная бейсболка",
+    "match": "бейсбол|кепк",
+    "url": "https://www.ozon.ru/product/beysbolka-beysbolka-muzhskaya-chernaya-3619217620/"
+  },
+  {
+    "id": "jacket",
+    "name": "Чёрная косуха",
+    "match": "косух|куртк",
+    "url": "https://www.ozon.ru/product/kurtka-avely-kosuha-stilnaya-oversayz-osen-2026-1630808485/"
+  },
+  {
+    "id": "puffer",
+    "name": "Утеплённый пуховик",
+    "match": "пуховик|парка|утеплённ|утепленн|зимн.*куртк|куртк.*зимн",
+    "url": "https://www.ozon.ru/product/puhovik-moon-love-uteplennyy-1756654769/"
+  },
+  {
+    "id": "knit",
+    "name": "Тёплый вязаный свитер",
+    "match": "свитер|джемпер|толстовк|худи",
+    "url": "https://www.ozon.ru/product/sviter-salset-oversayz-vyazanyy-teplyy-1850988077/"
+  }
+]
