@@ -11,6 +11,8 @@
 
 ## Быстрый запуск
 
+**При обновлении с версии 1.6.0 и ниже** сначала [перенесите данные](#storage-upgrade), если используете именованные тома Docker. Пустая папка создаёт новый гардероб.
+
 Понадобятся Docker с Compose v2 и интернет для первой сборки. [Скачайте ZIP с GitHub](https://github.com/AlexseiGrudinin2022/a-la-mode/archive/refs/heads/develop.zip), распакуйте и откройте терминал в папке с `docker-compose.yml`. Также можно клонировать [репозиторий](https://github.com/AlexseiGrudinin2022/a-la-mode.git).
 
 Docker сам подготовит пять моделей распознавания (около 216 МБ) и проверит SHA-256. Устанавливать Git LFS, Java, Maven или Node.js для запуска через Docker не требуется.
@@ -42,6 +44,39 @@ docker compose ps
 
 Фотографии обрабатываются на сервере. Для текущей погоды приложение обращается к Яндексу. Ключ `YANDEX_WEATHER_KEY` необязателен. Если источник недоступен, приложение оценивает температуру по климатическим данным.
 
+## Где хранятся данные
+
+Docker создаёт папки автоматически. Имя проекта по умолчанию — `lookbook`.
+
+| Папка | Содержимое |
+|---|---|
+| `db/lookbook/postgresql/` | PostgreSQL 16, аккаунты, вещи, образы, настройки и история |
+| `db/lookbook/minio/` | Фотографии и служебные файлы MinIO |
+
+`docker compose down` и `docker compose down -v` сохраняют эти папки. При запуске с `-p другое-имя` Compose использует отдельный каталог. Не редактируйте файлы вручную. Папка `db/` исключена из Git, поэтому при переносе на другой компьютер нужна резервная копия.
+
+<a id="storage-upgrade"></a>
+<details>
+<summary>Переход с именованных томов PostgreSQL 16 и MinIO в PowerShell</summary>
+
+Выполните один раз до первого запуска новой версии для стандартного проекта. Остановите прежнюю версию без `-v`. Если уже есть папка `db/lookbook`, сначала выясните, какой набор данных нужен. Команды читают прежние тома и оставляют их на месте.
+
+```powershell
+docker compose down --timeout 120
+if ($LASTEXITCODE -ne 0) { throw 'Проверьте остановку контейнеров' }
+docker volume inspect lookbook_wardrobe lookbook_pictures | Out-Null
+if ($LASTEXITCODE -ne 0 -or (Test-Path db/lookbook)) { throw 'Проверьте тома и папку назначения' }
+$stage = New-Item -ItemType Directory -Path db/transfer
+if (!$stage) { throw 'Нужна новая папка db/transfer' }
+docker run --rm --network none -v lookbook_wardrobe:/pg:ro -v lookbook_pictures:/s3:ro -v "$($stage.FullName):/out" postgres:16-alpine sh -ec 'test "$(cat /pg/PG_VERSION)" = 16 && test ! -f /pg/postmaster.pid && test -d /s3/.minio.sys && cp -a /pg /out/postgresql && cp -a /s3 /out/minio && diff -qr /pg /out/postgresql && diff -qr /s3 /out/minio'
+if ($LASTEXITCODE -ne 0) { throw 'Копирование не завершено. Исходные тома сохранены' }
+Rename-Item -LiteralPath db/transfer -NewName lookbook
+```
+
+Запустите приложение по инструкции выше и проверьте свои фотографии. Перенос рассчитан на ту же платформу и версию PostgreSQL.
+
+</details>
+
 ## Конструктор событий
 
 Под администратором откройте **A → Администрирование → События → Добавить событие**.
@@ -64,8 +99,6 @@ docker compose up -d --wait
 
 SQL-миграции Flyway находятся в [db/migration](backend/src/main/resources/db/migration). Скрипты в `common` общие для обеих СУБД. При запуске сервер добавляет `postgresql`, а интеграционные тесты — `h2`.
 
-Для остановки используйте `docker compose down`. Ключ `-v` удаляет тома базы и фотографий.
-
 <details>
 <summary>Резервная копия в PowerShell</summary>
 
@@ -77,7 +110,7 @@ docker compose stop backend
 docker compose exec -T db pg_dump -U lookbook -d lookbook -Fc -f /tmp/wardrobe.dump
 docker compose cp db:/tmp/wardrobe.dump "$($backup.FullName)/wardrobe.dump"
 docker compose stop minio
-docker run --rm -v lookbook_pictures:/data:ro -v "$($backup.FullName):/export" postgres:16-alpine tar -czf /export/pictures.tar.gz -C /data .
+tar.exe -czf "$($backup.FullName)/pictures.tar.gz" -C db/lookbook/minio .
 docker compose up -d --wait
 ```
 

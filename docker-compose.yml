@@ -2,21 +2,35 @@ name: lookbook
 services:
   db:
     image: postgres:16-alpine
+    stop_grace_period: 2m
     environment:
       POSTGRES_DB: lookbook
       POSTGRES_USER: lookbook
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     volumes:
-      - wardrobe:/var/lib/postgresql/data
+      - type: bind
+        source: ./db/${COMPOSE_PROJECT_NAME}/postgresql
+        target: /var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U lookbook -d lookbook"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U lookbook -d lookbook"]
       interval: 3s
       timeout: 3s
       retries: 20
     restart: unless-stopped
   minio:
     image: bitnamilegacy/minio:2025.7.23
-    entrypoint: ["/opt/bitnami/minio/bin/minio"]
+    stop_grace_period: 30s
+    # Docker создаёт новый каталог от root. Сервер работает с UID образа Bitnami.
+    user: "0:0"
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        if [ ! -d /bitnami/minio/data/.minio.sys ]; then
+          chown 1001:0 /bitnami/minio/data
+        fi
+        exec setpriv --reuid=1001 --regid=0 --clear-groups /opt/bitnami/minio/bin/minio "$$@"
+      - minio
     command: ["server", "/bitnami/minio/data", "--console-address", ":9001"]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Configure MINIO_ROOT_USER}
@@ -26,7 +40,9 @@ services:
       - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
       - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
     volumes:
-      - pictures:/bitnami/minio/data
+      - type: bind
+        source: ./db/${COMPOSE_PROJECT_NAME}/minio
+        target: /bitnami/minio/data
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/ready"]
       interval: 4s
@@ -71,6 +87,3 @@ services:
       timeout: 4s
       retries: 15
     restart: unless-stopped
-volumes:
-  wardrobe:
-  pictures:
