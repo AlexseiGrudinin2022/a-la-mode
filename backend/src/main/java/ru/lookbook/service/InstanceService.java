@@ -3,8 +3,6 @@ package ru.lookbook.service;
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
-import ai.onnxruntime.OrtSession;
-import jakarta.annotation.PreDestroy;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.nio.FloatBuffer;
@@ -27,21 +25,10 @@ public class InstanceService {
 
   private static final String FASTSAM_S_MODEL = ImageTensor.MODELS + "fastsam-s.onnx";
 
-  private static final int SIZE = 512, AREA = SIZE * SIZE, GRID = SIZE / 4;
+  static final int SIZE = ru.lookbook.dto.PhotoRecipe.REGION_SIDE;
+  private static final int AREA = SIZE * SIZE, GRID = SIZE / 4;
   private static final Comparator<BitSet> BIGGEST =
       Comparator.comparingInt(BitSet::cardinality).reversed();
-  private final OrtEnvironment env = OrtEnvironment.getEnvironment();
-  private final OrtSession sam;
-
-  public InstanceService() throws OrtException {
-    sam = ImageTensor.openSession(FASTSAM_S_MODEL);
-  }
-
-  /** Освобождает модель сегментации. */
-  @PreDestroy
-  void close() throws OrtException {
-    sam.close();
-  }
 
   /** Границы предмета и его маска. */
   record Region(BitSet pixels, int left, int top, int right, int bottom) {
@@ -103,16 +90,28 @@ public class InstanceService {
     }
   }
 
-  /** Выделяет и сортирует самостоятельные области с подавлением повторов. */
-  public Frame detect(BufferedImage input) throws OrtException {
+  /** Вычисляет масштаб и отступы без обращения к модели. */
+  static Frame layout(BufferedImage input) {
     double ratio = (double) SIZE / Math.max(input.getWidth(), input.getHeight());
     int w = Math.max(1, (int) Math.round(input.getWidth() * ratio));
     int h = Math.max(1, (int) Math.round(input.getHeight() * ratio));
     int x = (SIZE - w) / 2, y = (SIZE - h) / 2;
-    var canvas = ImageTensor.canvas(input, SIZE, new Rectangle(x, y, w, h), PADDING);
-    int[] rgb = canvas.getRGB(0, 0, SIZE, SIZE, null, 0, SIZE);
+    return new Frame(x, y, w, h, List.of());
+  }
+
+  /** Подготавливает пиксели в общей системе координат масок. */
+  static int[] pixels(BufferedImage input, Frame area) {
+    var bounds = new Rectangle(area.x, area.y, area.w, area.h);
+    return ImageTensor.canvas(input, SIZE, bounds, PADDING).getRGB(0, 0, SIZE, SIZE, null, 0, SIZE);
+  }
+
+  /** Выделяет и сортирует самостоятельные области с подавлением повторов. */
+  Frame detect(ModelSessions models, BufferedImage input) throws OrtException {
+    var area = layout(input);
+    int x = area.x, y = area.y, w = area.w, h = area.h;
+    int[] rgb = pixels(input, area);
     int min = Math.max(100, w * h / 650);
-    var instances = predict(rgb, x, y, w, h, min);
+    var instances = predict(models, rgb, x, y, w, h, min);
     var foreground = flatForeground(rgb, x, y, w, h);
     List<BitSet> masks = new ArrayList<>();
     if (foreground != null) {
@@ -178,7 +177,8 @@ public class InstanceService {
   }
 
   /** Преобразует выход модели в маски отдельных предметов. */
-  private List<BitSet> predict(int[] rgb, int x, int y, int w, int h, int min) throws OrtException {
+  private List<BitSet> predict(
+      ModelSessions models, int[] rgb, int x, int y, int w, int h, int min) throws OrtException {
     var tensor = new float[3 * AREA];
     for (int i = 0; i < AREA; i++) {
       for (int c = 0; c < 3; c++) {
@@ -186,8 +186,9 @@ public class InstanceService {
       }
     }
     try (var in =
-            OnnxTensor.createTensor(env, FloatBuffer.wrap(tensor), new long[] {1, 3, SIZE, SIZE});
-        var out = sam.run(Map.of("images", in))) {
+            OnnxTensor.createTensor(
+                OrtEnvironment.getEnvironment(), FloatBuffer.wrap(tensor), new long[] {1, 3, SIZE, SIZE});
+        var out = models.get(FASTSAM_S_MODEL).run(Map.of("images", in))) {
       var box = ((float[][][]) out.get(0).getValue())[0];
       var proto = ((float[][][][]) out.get(1).getValue())[0];
       var order = new ArrayList<Integer>();
@@ -264,7 +265,7 @@ public class InstanceService {
   }
 
   /** Ищет передний план при достаточно однородной границе кадра. */
-  private static BitSet flatForeground(int[] rgb, int x, int y, int w, int h) {
+  static BitSet flatForeground(int[] rgb, int x, int y, int w, int h) {
     int[] border = new int[2 * (w + h)];
     for (int i = 0; i < w; i++) {
       border[i] = rgb[y * SIZE + x + i];

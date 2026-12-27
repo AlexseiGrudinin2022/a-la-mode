@@ -41,6 +41,7 @@ import ru.lookbook.dto.Dto.Product;
 import ru.lookbook.dto.Dto.Save;
 import ru.lookbook.dto.Dto.Settings;
 import ru.lookbook.repository.ObjectRepository;
+import ru.lookbook.repository.RecipeRepository;
 import ru.lookbook.service.AccountService;
 import ru.lookbook.service.CatalogConfigService;
 import ru.lookbook.service.CollageService;
@@ -90,12 +91,13 @@ class WardrobeIntegrationTest {
       return new ObjectRepository() {
         private final Map<String, byte[]> data = new HashMap<>();
 
-        public void put(String bucket, String key, byte[] bytes) {
+        public void put(String bucket, String key, byte[] bytes, String mediaType) {
           data.put(bucket + "/" + key, bytes);
         }
 
-        public byte[] read(String bucket, String key) {
-          return data.get(bucket + "/" + key);
+        public byte[] read(String bucket, String key, int limit) {
+          var bytes = data.get(bucket + "/" + key);
+          return bytes == null || bytes.length <= limit ? bytes : java.util.Arrays.copyOf(bytes, limit);
         }
 
         public void remove(String bucket, String key) {
@@ -120,6 +122,8 @@ class WardrobeIntegrationTest {
   }
 
   @Autowired CollageService collages;
+  @Autowired RecipeRepository recipes;
+  @Autowired ObjectRepository objects;
 
   @Test
   void splitPreviewExclusionAndSeparateRecords() throws Exception {
@@ -139,6 +143,12 @@ class WardrobeIntegrationTest {
     assertThat(previews)
         .extracting(Preview::kind)
         .containsExactlyInAnyOrder(Kind.TEE, Kind.JEANS, Kind.JACKET);
+    var repeated = photos.split(new MockMultipartFile("file", buffer.toByteArray()));
+    assertThat(recipes.count()).isEqualTo(1);
+    assertThat(repeated).hasSameSizeAs(previews);
+    for (int i = 0; i < repeated.size(); i++) {
+      assertRepeatedPhoto(previews.get(i), repeated.get(i));
+    }
     var keep =
         previews.stream()
             .filter(p -> p.kind() != Kind.JACKET)
@@ -370,12 +380,36 @@ class WardrobeIntegrationTest {
         .isInstanceOf(ResponseStatusException.class);
   }
 
+  private void assertRepeatedPhoto(Preview first, Preview second) {
+    assertThat(second.draft()).isNotEqualTo(first.draft());
+    assertThat(second.image().equals(first.image())).isTrue();
+    assertThat(second.kind()).isEqualTo(first.kind());
+    assertThat(second.color()).isEqualTo(first.color());
+    assertThat(second.projection()).isEqualTo(first.projection());
+  }
+
+  @Test
+  void corruptedRecipeIsRebuiltAndEditorModesRemainIndependent() throws Exception {
+    var file = new MockMultipartFile("file", new ClassPathResource("demo/02.png").getContentAsByteArray());
+    var first = photos.analyze(file);
+    var old = recipes.findAll().getFirst().getFile();
+    assertThat(old.getObjectKey()).startsWith("users/1/recipes/v1/").endsWith(".json.gz");
+    objects.put(old.getBucket(), old.getObjectKey(), new byte[] {1}, old.getMediaType());
+    assertRepeatedPhoto(first, photos.analyze(file));
+    var replaced = recipes.findAll().getFirst().getFile();
+    assertThat(replaced.getId()).isNotEqualTo(old.getId());
+    var retouched = photos.retouch(file);
+    assertRepeatedPhoto(retouched, photos.retouch(file));
+    assertThat(recipes.count()).isEqualTo(2);
+  }
+
   @Test
   void uploadClassifyEditFavoriteSaveAndDelete() throws Exception {
     byte[] source = new ClassPathResource("demo/02.png").getContentAsByteArray();
     var preview = photos.analyze(new MockMultipartFile("file", source));
     assertThat(preview.kind()).isEqualTo(Kind.JEANS);
     assertThat(preview.color()).isEqualTo(Color.BLUE);
+    assertRepeatedPhoto(preview, photos.analyze(new MockMultipartFile("file", source)));
     var item =
         wardrobe.create(
             new Edit(
@@ -445,6 +479,11 @@ class WardrobeIntegrationTest {
         .setAuthentication(
             org.springframework.security.authentication.UsernamePasswordAuthenticationToken
                 .authenticated(visitor, null, List.of()));
+    var own = photos.analyze(
+        new MockMultipartFile("file", new ClassPathResource("demo/02.png").getContentAsByteArray()));
+    assertRepeatedPhoto(draft, own);
+    assertThat(recipes.findAll()).extracting(ru.lookbook.entity.RecipeIndex::getOwnerId)
+        .containsExactlyInAnyOrder(1L, visitor.id());
     assertThat(wardrobe.all(true)).hasSize(12).doesNotContain(old);
     assertThatThrownBy(() -> views.read(old.photoId())).isInstanceOf(ResponseStatusException.class);
     assertThatThrownBy(() -> drafts.draft(draft.draft()))
