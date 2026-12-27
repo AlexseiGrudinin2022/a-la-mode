@@ -4,7 +4,9 @@
 
 **Стабильный выпуск (master)** · [Android · скачать APK](https://github.com/AlexseiGrudinin2022/a-la-mode/releases/latest/download/ALaMode.apk) · [Windows x64 · скачать EXE](https://github.com/AlexseiGrudinin2022/a-la-mode/releases/latest/download/ALaMode.exe)
 
-**Предварительный выпуск (develop)** · [Выбрать выпуск develop и скачать APK или EXE](https://github.com/AlexseiGrudinin2022/a-la-mode/releases)
+**Предварительный выпуск (develop)** · [Android · скачать APK](https://github.com/AlexseiGrudinin2022/a-la-mode/releases/download/clients-develop/ALaMode.apk) · [Windows x64 · скачать EXE](https://github.com/AlexseiGrudinin2022/a-la-mode/releases/download/clients-develop/ALaMode.exe)
+
+[Все выпуски и контрольные суммы](https://github.com/AlexseiGrudinin2022/a-la-mode/releases)
 
 [Руководство пользователя](03-user-guide-v1.6.pdf) · [Макеты и архитектура](02-design-architecture.pdf) · [Разработка и эксплуатация](01-development.pdf)
 
@@ -14,6 +16,8 @@
 </p>
 
 ## Вход из приложения
+
+Откройте сайт в браузере. Нажмите **Загрузить** или значок со стрелкой вниз и выберите **Windows** или **Android**. В окне загрузки показан адрес для подключения. Кнопка доступна до и после входа. В установленных приложениях она скрыта.
 
 Для приложения нужен адрес сервера À la Mode с `/api` в конце. В браузере открывайте сайт по адресу без `/api`. Выберите выпуск приложения для той же ветки, что и сервер. Если вы запускаете свой сервер впервые, перейдите к [быстрому запуску](#быстрый-запуск).
 

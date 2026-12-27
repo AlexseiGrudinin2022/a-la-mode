@@ -9,6 +9,7 @@ internal static class BrowserPolicy
     internal static void Configure(CoreWebView2 core, Func<Uri?> current, Action ready, Action failed)
     {
         bool Allowed(string address) => current() is Uri origin && ServerAddress.Matches(origin, address);
+        core.Settings.UserAgent += " ALaMode/Windows";
         core.Settings.AreHostObjectsAllowed = false;
         core.Settings.IsWebMessageEnabled = false;
         core.Settings.IsStatusBarEnabled = false;

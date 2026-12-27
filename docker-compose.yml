@@ -82,7 +82,8 @@ services:
           path: ./frontend
     environment:
       APP_DOMAIN: ${APP_DOMAIN:-lika.mistress}
-      NGINX_ENVSUBST_FILTER: "^APP_DOMAIN$"
+      CLIENT_CHANNEL: ${CHANNEL:-develop}
+      NGINX_ENVSUBST_FILTER: "^(APP_DOMAIN|CLIENT_CHANNEL)$"
     depends_on:
       backend:
         condition: service_healthy

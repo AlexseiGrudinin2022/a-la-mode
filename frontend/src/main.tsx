@@ -17,6 +17,7 @@ import {
   type Wardrobe,
 } from './api'
 import { Closet } from './Closet'
+import { DownloadApp } from './DownloadApp'
 import { useConnection, Network, ConnectionNotice } from './Network'
 import { Catalog } from './common'
 import { Purchases, Saved, Stylist } from './Looks'
@@ -306,6 +307,7 @@ function App({ user, logout }: { user: Account; logout: () => Promise<void> }) {
               ))}
             </nav>
             <div className="row account">
+              <DownloadApp />
               <button
                 className="icon heart"
                 aria-label="Избранное"

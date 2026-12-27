@@ -51,7 +51,10 @@ internal static class Program
                 if (!web.Visible || web.CoreWebView2 == null) continue;
                 var loaded = await web.ExecuteScriptAsync("!!document.querySelector('input[name=login]')");
                 if (loaded != "true") continue;
-                Console.WriteLine("OK React login via WebView2");
+                var embedded = await web.ExecuteScriptAsync(
+                    "navigator.userAgent.includes('ALaMode/Windows') && !document.querySelector('.downloadApp')");
+                if (embedded != "true") break;
+                Console.WriteLine("OK React login via WebView2 without installer button");
                 passed = File.ReadAllText(Path.Combine(profile, "server.txt")) == "http://127.0.0.1:18080/api";
                 break;
             }

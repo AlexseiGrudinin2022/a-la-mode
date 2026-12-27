@@ -40,6 +40,7 @@ final class WardrobeBrowser extends WebChromeClient {
         chooser = new PhotoChooser(host);
         chooser.clearCache();
         WebSettings settings = site.getSettings();
+        settings.setUserAgentString(settings.getUserAgentString() + " ALaMode/Android");
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);

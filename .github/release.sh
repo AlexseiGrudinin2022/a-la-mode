@@ -25,11 +25,32 @@ if [[ ! -s ALaMode.exe || ! -s ALaMode.apk ]]; then
   done
 fi
 sha256sum ALaMode.apk ALaMode.exe Android-Licenses.txt Windows-Licenses.txt > SHA256SUMS.txt
+assets=(ALaMode.apk ALaMode.exe Android-Licenses.txt Windows-Licenses.txt SHA256SUMS.txt)
 if gh release view "$tag" > /dev/null 2>&1; then
   echo "Already published $tag"
-  exit 0
+  if [[ "$GITHUB_REF_NAME" != develop ]]; then exit 0; fi
+  gh release download "$tag" --clobber
+  sha256sum --check SHA256SUMS.txt
+else
+  gh release create "$tag" "${args[@]}" --target "$GITHUB_SHA" \
+    --title "À la Mode · $version · $GITHUB_REF_NAME" \
+    --notes "Android 8+ и Windows x64. Укажите адрес сервера À la Mode с /api в конце, например http://192.168.1.10:8080/api. Инструкция и требования находятся в README. EXE без подписи издателя." \
+    "${assets[@]}"
 fi
-gh release create "$tag" "${args[@]}" --target "$GITHUB_SHA" \
-  --title "À la Mode · $version · $GITHUB_REF_NAME" \
-  --notes "Android 8+ и Windows x64. Укажите адрес сервера À la Mode с /api в конце, например http://192.168.1.10:8080/api. Обновлены компоненты, изменившиеся в ветке $GITHUB_REF_NAME. Инструкция и требования находятся в README. EXE без подписи издателя." \
-  ALaMode.apk ALaMode.exe Android-Licenses.txt Windows-Licenses.txt SHA256SUMS.txt
+
+# У предварительных выпусков нет ссылки latest. Храним копию для кнопки на сайте.
+if [[ "$GITHUB_REF_NAME" == develop ]]; then
+  preview=clients-develop
+  title="À la Mode · develop · $version"
+  notes="Загрузки для тестового сервера. Исходный выпуск и контрольные суммы — $tag."
+  if gh release view "$preview" > /dev/null 2>&1; then
+    # Повторный запуск старого задания не должен откатывать загрузки.
+    current=$(gh release view "$preview" --json name --jq .name)
+    if [[ "$current" =~ 1\.0\.([0-9]+)$ && "${BASH_REMATCH[1]}" -gt "$GITHUB_RUN_NUMBER" ]]; then exit 0; fi
+    gh release upload "$preview" "${assets[@]}" --clobber
+    gh release edit "$preview" --title "$title" --notes "$notes"
+  else
+    gh release create "$preview" --target "$GITHUB_SHA" --prerelease --latest=false \
+      --title "$title" --notes "$notes" "${assets[@]}"
+  fi
+fi
