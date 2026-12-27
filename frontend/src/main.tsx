@@ -6,6 +6,7 @@ import '@fontsource-variable/manrope'
 import { Brand, Login, roleName } from './Account'
 import {
   api,
+  createPurchaseWriter,
   load,
   message,
   session,
@@ -134,6 +135,7 @@ function App({ user, logout }: { user: Account; logout: () => Promise<void> }) {
   const modeKey = 'mode:' + user.id
   const [cfg, configure] = useState<Config>()
   const [data, setData] = useState<Wardrobe>()
+  const [purchaseWriter] = useState(createPurchaseWriter)
   const [demo, mode] = useState(true)
   const [tab, setTab] = useState<Tab>('closet')
   const [fav, favorites] = useState(false)
@@ -261,7 +263,7 @@ function App({ user, logout }: { user: Account; logout: () => Promise<void> }) {
           },
       )
     try {
-      await api('purchases', 'PUT', { product: p.id, demo, bought })
+      await purchaseWriter.save(p.id, demo, bought)
       await refresh()
     } catch (e) {
       if (modal) throw e
@@ -271,7 +273,7 @@ function App({ user, logout }: { user: Account; logout: () => Promise<void> }) {
   }
   async function discard(id: number) {
     try {
-      await api('purchases/' + id, 'DELETE')
+      await purchaseWriter.remove(id)
       await refresh()
     } catch (e) {
       tell(message(e))

@@ -98,6 +98,22 @@ export async function api<T>(url: string, method = 'GET', data?: unknown): Promi
   return response.status === 204 ? (undefined as T) : response.json()
 }
 
+// PUT создаёт покупку, если её ещё нет. DELETE должен дождаться предыдущей отметки.
+export function createPurchaseWriter() {
+  let pending = Promise.resolve()
+  function enqueue(request: () => Promise<void>) {
+    const result = pending.then(request)
+    // Ошибку получает вызывающий код. Следующее действие остаётся доступным.
+    pending = result.catch(() => undefined)
+    return result
+  }
+  return {
+    save: (product: Product['id'], demo: boolean, bought: boolean) =>
+      enqueue(() => api<void>('purchases', 'PUT', { product, demo, bought })),
+    remove: (id: number) => enqueue(() => api<void>('purchases/' + id, 'DELETE')),
+  }
+}
+
 async function items(demo: boolean) {
   const result: Item[] = []
   for (let page = 0; ; page++) {
