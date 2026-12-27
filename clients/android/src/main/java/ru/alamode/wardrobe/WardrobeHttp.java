@@ -16,10 +16,10 @@ final class WardrobeHttp {
 
     private WardrobeHttp() {}
 
-    static boolean available(URI origin) {
+    static boolean available(URI api) {
         try {
             var bytes = new ByteArrayOutputStream();
-            fetch(origin.resolve("/api/v1/auth/session"), null, bytes, SESSION_LIMIT, "application/json");
+            fetch(ServerAddress.session(api), null, bytes, SESSION_LIMIT, "application/json");
             var data = new JSONObject(bytes.toString("UTF-8"));
             return data.has("account") && data.has("registration") && data.has("csrf");
         } catch (IOException | JSONException ex) {
