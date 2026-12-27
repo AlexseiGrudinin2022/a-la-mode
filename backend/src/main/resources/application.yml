@@ -14,7 +14,7 @@ spring:
       max-request-size: 13MB
 springdoc:
   api-docs:
-    path: /api/v1/openapi
+    path: /api/openapi
 server:
   servlet:
     session:

@@ -76,13 +76,13 @@ internal sealed class WardrobeWindow : Form
                     () => back.Visible = browser.CanGoBack,
                     () => ShowSettings("Не удалось загрузить гардероб. Проверьте соединение и попробуйте ещё раз."));
             }
-            var url = next.GetLeftPart(UriPartial.Authority);
+            var url = next.AbsoluteUri;
             File.WriteAllText(serverFile, url);
             settings.Address.Text = url;
             site.Text = url;
             server = next;
             ShowBrowser();
-            browser.CoreWebView2!.Navigate(next.AbsoluteUri);
+            browser.CoreWebView2!.Navigate(new Uri(next, "/").AbsoluteUri);
         }
         catch (Exception) when (stop.IsCancellationRequested) { }
         catch (WebView2RuntimeNotFoundException)

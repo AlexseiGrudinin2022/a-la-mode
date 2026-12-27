@@ -8,6 +8,8 @@ services:
     healthcheck:
       start_period: 15m
   nginx:
+    environment:
+      CLIENT_CHANNEL: ${CHANNEL:-master}
     image: ghcr.io/alexseigrudinin2022/a-la-mode-frontend:${CHANNEL:-master}
 
 volumes:

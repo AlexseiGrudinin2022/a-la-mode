@@ -27,7 +27,7 @@ final class WardrobeBrowser extends WebChromeClient {
     private final WebView site;
     private final ExecutorService io;
     private final PhotoChooser chooser;
-    private URI origin;
+    private URI api;
     private URI download;
     private String location;
     private GeolocationPermissions.Callback permission;
@@ -40,6 +40,7 @@ final class WardrobeBrowser extends WebChromeClient {
         chooser = new PhotoChooser(host);
         chooser.clearCache();
         WebSettings settings = site.getSettings();
+        settings.setUserAgentString(settings.getUserAgentString() + " ALaMode/Android");
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -52,15 +53,15 @@ final class WardrobeBrowser extends WebChromeClient {
     }
 
     void open(URI next) {
-        origin = next;
+        api = next;
         clearHistory = true;
-        site.loadUrl(next + "/");
+        site.loadUrl(next.resolve("/").toString());
     }
 
     private final class Navigation extends WebViewClient {
         @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri url = request.getUrl();
-            if (ServerAddress.matches(origin, url.toString())) return false;
+            if (ServerAddress.matches(api, url.toString())) return false;
             if (request.isForMainFrame() && request.hasGesture() && "https".equals(url.getScheme())) {
                 try {
                     host.startActivity(new Intent(Intent.ACTION_VIEW, url));
@@ -72,10 +73,10 @@ final class WardrobeBrowser extends WebChromeClient {
         }
 
         @Override public void onPageFinished(WebView view, String url) {
-            if (clearHistory && ServerAddress.matches(origin, url) && site.isShown()) {
+            if (clearHistory && ServerAddress.matches(api, url) && site.isShown()) {
                 site.clearHistory();
                 clearHistory = false;
-                host.loaded(origin);
+                host.loaded(api);
             }
         }
 
@@ -90,13 +91,13 @@ final class WardrobeBrowser extends WebChromeClient {
     }
 
     @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> receiver, FileChooserParams params) {
-        if (!ServerAddress.matches(origin, view.getUrl())) return false;
+        if (!ServerAddress.matches(api, view.getUrl())) return false;
         chooser.choose(receiver, params);
         return true;
     }
 
     @Override public void onGeolocationPermissionsShowPrompt(String source, GeolocationPermissions.Callback cb) {
-        if (!ServerAddress.matches(origin, source) || !"https".equals(origin.getScheme())) {
+        if (!ServerAddress.matches(api, source) || !"https".equals(api.getScheme())) {
             cb.invoke(source, false, false);
             return;
         }
@@ -114,15 +115,13 @@ final class WardrobeBrowser extends WebChromeClient {
 
     void permission(int code) {
         if (code != LOCATION || permission == null) return;
-        permission.invoke(location, canLocate() && ServerAddress.matches(origin, location), false);
+        permission.invoke(location, canLocate() && ServerAddress.matches(api, location), false);
         permission = null;
     }
 
     private void save(String url) {
-        if (!ServerAddress.matches(origin, url) || download != null) return;
-        URI source = URI.create(url);
-        if (!"/api/v1/collages".equals(source.getPath())) return;
-        download = source;
+        if (download != null || !ServerAddress.isCollage(api, url)) return;
+        download = URI.create(url);
         try {
             host.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("image/png")

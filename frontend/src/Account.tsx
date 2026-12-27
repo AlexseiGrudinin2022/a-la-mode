@@ -4,6 +4,7 @@ import { ArrowRight, Eye, EyeOff, Plus, UserRound, X } from 'lucide-react'
 import { version } from '../package.json'
 import { api, message, type Account } from './api'
 import { Dialog } from './common'
+import { DownloadApp } from './DownloadApp'
 
 export function Brand({ home }: { home?: () => void }) {
   const wordmark = (
@@ -107,7 +108,10 @@ export function Login({ enter, registration }: { registration: boolean; enter: (
   return (
     <main className="welcome">
       <div className="signIn">
-        <Brand />
+        <div className="welcomeTools">
+          <Brand />
+          <DownloadApp />
+        </div>
         <section>
           <h1>{register ? 'Регистрация' : 'Вход в гардероб'}</h1>
           <p>

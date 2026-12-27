@@ -6,7 +6,7 @@ import lombok.NoArgsConstructor;
 /** Общая часть адресов API и маршруты, по которым Spring Security проверяет доступ. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ApiPaths {
-  public static final String BASE = "/api/v1";
+  public static final String BASE = "/api";
   public static final String HEALTH = "/health";
   public static final String SESSION = "/auth/session";
   public static final String LOGIN = "/auth/login";

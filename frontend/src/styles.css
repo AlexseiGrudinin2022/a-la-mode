@@ -826,9 +826,6 @@ input[type='checkbox'] {
     width: 38px;
     height: 38px;
   }
-  .account {
-    gap: 10px;
-  }
   .hero {
     min-height: 218px;
   }
@@ -892,12 +889,6 @@ input[type='checkbox'] {
     max-width: 275px;
     font-size: 14px;
   }
-  .account summary span:nth-child(2) {
-    display: none;
-  }
-  .account {
-    gap: 9px;
-  }
   .search {
     width: 168px;
   }
@@ -929,9 +920,6 @@ input[type='checkbox'] {
   }
   .brand {
     font-size: 27px;
-  }
-  .account summary span:nth-child(2) {
-    display: inline;
   }
   nav {
     width: 100%;
@@ -1094,9 +1082,6 @@ input[type='checkbox'] {
   }
 }
 @media (max-width: 480px) {
-  .account summary span:nth-child(2) {
-    display: none;
-  }
   .brandBlock {
     gap: 7px;
   }
@@ -1138,9 +1123,6 @@ input[type='checkbox'] {
   .brand img {
     width: 32px;
     height: 32px;
-  }
-  .account summary svg {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1356,7 +1338,11 @@ input[type='checkbox'] {
   margin: auto;
   padding: 40px 0;
 }
-.signIn .brandBlock {
+.welcomeTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: clamp(42px, 8vh, 92px);
 }
 .welcomeArt {
@@ -1368,7 +1354,7 @@ input[type='checkbox'] {
   letter-spacing: -0.055em;
   line-height: 1.18;
 }
-.signIn p {
+.signIn > section > p {
   margin: 11px 0 28px;
 }
 .credentials {
@@ -1465,7 +1451,7 @@ input[type='checkbox'] {
     padding: 28px 0;
     margin: 0 auto;
   }
-  .signIn .brandBlock {
+  .welcomeTools {
     margin-bottom: 30px;
   }
   .userRow {
@@ -1956,4 +1942,137 @@ input[type='checkbox'] {
 .photoVersions span {
   color: var(--grey);
   font-size: 11px;
+}
+
+.downloadApp,
+.downloadOptions a,
+.platformIcon {
+  display: flex;
+  align-items: center;
+}
+.downloadApp {
+  min-height: 42px;
+  min-width: 42px;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 15px;
+  color: var(--ink);
+  background: var(--blush);
+  font-size: 13px;
+  border-radius: 24px;
+}
+.downloadOptions {
+  display: grid;
+  gap: 12px;
+}
+.downloadOptions a {
+  gap: 15px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  text-decoration: none;
+  color: var(--ink);
+}
+.platformIcon {
+  flex: none;
+  background: var(--blush);
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+  justify-content: center;
+}
+.downloadOptions strong,
+.downloadOptions small {
+  display: block;
+}
+.downloadOptions strong {
+  font-size: 17px;
+}
+.downloadOptions small,
+.downloadHelp p {
+  color: var(--grey);
+  font-size: 13px;
+}
+.downloadHelp {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.downloadHelp code {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+@media (hover: hover) {
+  .downloadApp:hover,
+  .downloadOptions a:hover .platformIcon {
+    background: var(--soft);
+  }
+  .downloadOptions a:hover {
+    border-color: var(--pink);
+  }
+}
+@media (max-width: 1280px) {
+  .account .downloadApp {
+    padding: 0;
+  }
+  .account .downloadApp span {
+    display: none;
+  }
+  .account {
+    gap: 10px;
+  }
+}
+@media (max-width: 1060px) and (min-width: 741px), (max-width: 555px) {
+  .account summary span:nth-child(2) {
+    display: none;
+  }
+}
+@media (max-width: 440px), (min-width: 761px) and (max-width: 1060px) {
+  .welcomeTools .downloadApp {
+    padding: 0;
+  }
+  .welcomeTools .downloadApp span {
+    display: none;
+  }
+}
+@media (max-width: 440px) {
+  .account {
+    gap: 5px;
+  }
+  .account summary svg {
+    display: none;
+  }
+  .downloadOptions a {
+    padding: 12px;
+    gap: 10px;
+  }
+  .account .icon,
+  .account .avatar,
+  .account .downloadApp {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+  }
+}
+@media (max-width: 350px) {
+  .bar .brand {
+    font-size: 19px;
+  }
+  .bar .brand img {
+    width: 28px;
+    height: 28px;
+  }
+  .bar .brandBlock {
+    gap: 4px;
+  }
+}
+@media (min-width: 1061px) {
+  .welcomeTools .brand {
+    font-size: 29px;
+    gap: 8px;
+  }
 }

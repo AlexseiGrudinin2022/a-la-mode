@@ -5,7 +5,7 @@ internal sealed class ServerPanel : Panel
 {
     internal TextBox Address { get; } = new()
     {
-        Text = "http://127.0.0.1:8080", MaxLength = 255,
+        Text = "http://127.0.0.1:8080/api", MaxLength = 255,
         Font = new Font("Segoe UI", 13), BorderStyle = BorderStyle.FixedSingle
     };
     internal Button Connect { get; } = new()
@@ -36,8 +36,8 @@ internal sealed class ServerPanel : Panel
         };
         var logo = new Label { Text = "À la Mode", Font = new Font("Georgia", 21, FontStyle.Bold | FontStyle.Italic) };
         var title = new Label { Text = "Где ваш гардероб?", Font = new Font("Segoe UI", 17, FontStyle.Bold) };
-        var help = new Label { Text = "На этом ПК оставьте адрес как есть. Если сервер на другом компьютере, укажите его адрес в домашней сети." };
-        var caption = new Label { Text = "Адрес сервера", Font = new Font("Segoe UI", 10, FontStyle.Bold) };
+        var help = new Label { Text = "Если сервер на этом ПК, оставьте адрес как есть. Для другого компьютера замените IP и сохраните /api в конце." };
+        var caption = new Label { Text = "Адрес API", Font = new Font("Segoe UI", 10, FontStyle.Bold) };
         var hint = new Label { Text = "Используйте HTTP только в доверенной сети.", ForeColor = Color.DimGray };
         Cancel.FlatAppearance.BorderSize = 0;
         card.Controls.AddRange([mark, logo, title, help, caption, Address, hint, Connect, Status, Cancel]);

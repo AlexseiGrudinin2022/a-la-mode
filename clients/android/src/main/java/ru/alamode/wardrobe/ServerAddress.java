@@ -4,8 +4,9 @@ import java.net.URI;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** Принимает только адрес сервера. Незащищённое подключение оставлено для домашней сети. */
+/** Проверяет адрес API гардероба. Незащищённое подключение оставлено для домашней сети. */
 final class ServerAddress {
+    private static final String API_PATH = "/api";
     private static final Pattern LOCAL = Pattern.compile(
         "(?:10\\.\\d{1,3}|192\\.168|172\\.(?:1[6-9]|2\\d|3[01]))\\.\\d{1,3}\\.\\d{1,3}");
 
@@ -16,7 +17,7 @@ final class ServerAddress {
         URI uri = URI.create(text.contains("://") ? text : "http://" + text);
         String host = uri.getHost();
         if (host == null || uri.getRawUserInfo() != null || uri.getRawQuery() != null
-                || uri.getRawFragment() != null || !uri.getRawPath().matches("/?")
+                || uri.getRawFragment() != null || !isApiPath(uri.getRawPath())
                 || uri.getPort() == 0 || uri.getPort() > 65535) {
             throw new IllegalArgumentException();
         }
@@ -27,7 +28,20 @@ final class ServerAddress {
         if (!scheme.equals("https") && !(scheme.equals("http") && local)) {
             throw new IllegalArgumentException();
         }
-        return URI.create(scheme + "://" + host + (uri.getPort() == -1 ? "" : ":" + uri.getPort()));
+        return URI.create(scheme + "://" + host
+                + (uri.getPort() == -1 ? "" : ":" + uri.getPort()) + API_PATH);
+    }
+
+    private static boolean isApiPath(String path) {
+        return API_PATH.equals(path) || (API_PATH + "/").equals(path);
+    }
+
+    static URI session(URI api) {
+        return URI.create(api + "/auth/session");
+    }
+
+    static boolean isCollage(URI api, String url) {
+        return matches(api, url) && (api.getPath() + "/collages").equals(URI.create(url).getRawPath());
     }
 
     static boolean matches(URI origin, String value) {
