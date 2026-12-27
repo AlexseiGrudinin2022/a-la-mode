@@ -2,7 +2,9 @@
 
 À la Mode помогает решить, что надеть с учётом погоды и планов на день. Сфотографируйте свою одежду, выберите, куда идёте, и сайт покажет комплект из ваших вещей. Его можно сохранить или скачать картинкой. Для недостающих вещей есть список покупок и ссылки на Ozon.
 
-**[Android · скачать APK](https://github.com/AlexseiGrudinin2022/a-la-mode/releases/latest/download/ALaMode.apk)** · **[Windows x64 · скачать EXE](https://github.com/AlexseiGrudinin2022/a-la-mode/releases/latest/download/ALaMode.exe)** · [Все выпуски и контрольные суммы](https://github.com/AlexseiGrudinin2022/a-la-mode/releases)
+**Стабильный выпуск (master)** · [Android · скачать APK](https://github.com/AlexseiGrudinin2022/a-la-mode/releases/latest/download/ALaMode.apk) · [Windows x64 · скачать EXE](https://github.com/AlexseiGrudinin2022/a-la-mode/releases/latest/download/ALaMode.exe)
+
+**Предварительный выпуск (develop)** · [Выбрать выпуск develop и скачать APK или EXE](https://github.com/AlexseiGrudinin2022/a-la-mode/releases)
 
 [Руководство пользователя](03-user-guide-v1.6.pdf) · [Макеты и архитектура](02-design-architecture.pdf) · [Разработка и эксплуатация](01-development.pdf)
 
@@ -13,10 +15,10 @@
 
 ## Вход из приложения
 
-Нужен работающий сервер À la Mode. Если вам дали его адрес, можно сразу скачать приложение. Если вы запускаете свой сервер впервые, перейдите к [быстрому запуску](#быстрый-запуск).
+Для приложения нужен адрес сервера À la Mode с `/api` в конце. В браузере открывайте сайт по адресу без `/api`. Выберите выпуск приложения для той же ветки, что и сервер. Если вы запускаете свой сервер впервые, перейдите к [быстрому запуску](#быстрый-запуск).
 
-- **Android 8 и новее**. Скачайте и откройте APK. Подключите телефон к домашней сети Wi-Fi. Укажите адрес компьютера, например `http://192.168.1.10:8080`. Используйте свой IPv4. На телефоне `127.0.0.1` указывает на сам телефон.
-- **Windows x64**. Запустите EXE. На компьютере с сервером оставьте `http://127.0.0.1:8080`. На другом ПК введите адрес сервера. Для работы нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). У EXE нет подписи издателя.
+- **Android 8 и новее**. Скачайте и откройте APK. Подключите телефон к домашней сети Wi-Fi. Укажите адрес API компьютера, например `http://192.168.1.10:8080/api`. Используйте свой IPv4. На телефоне `127.0.0.1` указывает на сам телефон.
+- **Windows x64**. Запустите EXE. На компьютере с сервером оставьте `http://127.0.0.1:8080/api`. На другом ПК введите адрес API компьютера с сервером. Для работы нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). У EXE нет подписи издателя.
 
 Нажмите **Подключиться** и войдите под тем же логином, что на сайте. Приложение запомнит адрес. Кнопка сервера сверху позволяет его сменить. Используйте HTTP только в доверенной сети, для внешнего адреса нужен HTTPS.
 
@@ -62,7 +64,7 @@ docker compose ps
 
 | Сервис | Как открыть |
 |---|---|
-| Nginx | [Сайт](http://127.0.0.1/) · [Готовность](http://127.0.0.1:8080/api/v1/health) · [OpenAPI](http://127.0.0.1:8080/api/v1/openapi) |
+| Nginx | [Сайт](http://127.0.0.1/) · [Готовность](http://127.0.0.1:8080/api/health) · [OpenAPI](http://127.0.0.1:8080/api/openapi) |
 | MinIO | [Консоль](http://127.0.0.1:9001/) и S3 на порту 9000 доступны только с ПК. В Object Browser откройте `wardrobe/users/<id>/photos` |
 | PostgreSQL | `docker compose exec db psql -U lookbook -d lookbook`. История фотографий доступна в представлении `photo_history` |
 

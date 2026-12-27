@@ -31,5 +31,5 @@ if gh release view "$tag" > /dev/null 2>&1; then
 fi
 gh release create "$tag" "${args[@]}" --target "$GITHUB_SHA" \
   --title "À la Mode · $version · $GITHUB_REF_NAME" \
-  --notes "Android 8+ и Windows x64. Введите адрес своего сервера À la Mode. Обновлены компоненты, изменившиеся в ветке $GITHUB_REF_NAME. Инструкция и требования находятся в README. EXE без подписи издателя." \
+  --notes "Android 8+ и Windows x64. Укажите адрес сервера À la Mode с /api в конце, например http://192.168.1.10:8080/api. Обновлены компоненты, изменившиеся в ветке $GITHUB_REF_NAME. Инструкция и требования находятся в README. EXE без подписи издателя." \
   ALaMode.apk ALaMode.exe Android-Licenses.txt Windows-Licenses.txt SHA256SUMS.txt

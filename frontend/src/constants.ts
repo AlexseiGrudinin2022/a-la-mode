@@ -1,5 +1,5 @@
 // Общие ограничения форм согласованы с ru.lookbook.config.Limits.
-export const API_BASE = '/api/v1/'
+export const API_BASE = '/api/'
 export const APP_EVENTS = {
   offline: 'server-offline',
   sessionExpired: 'session-expired',

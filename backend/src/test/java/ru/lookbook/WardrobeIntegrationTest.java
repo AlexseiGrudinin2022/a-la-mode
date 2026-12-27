@@ -2,6 +2,7 @@ package ru.lookbook;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import java.io.ByteArrayInputStream;
 import java.util.HashMap;
@@ -11,6 +12,7 @@ import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -18,6 +20,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import ru.lookbook.dto.Catalog.Color;
@@ -56,12 +60,28 @@ import ru.lookbook.service.WardrobeService;
       "spring.jpa.hibernate.ddl-auto=none",
       "app.admin.password=admin-test-only"
     })
+@AutoConfigureMockMvc
 @Transactional
 @Import(WardrobeIntegrationTest.Storage.class)
 class WardrobeIntegrationTest {
   private static final List<String> EVENTS =
       List.of("CAFE", "CONCERT", "WALK", "OFFICE", "DATE", "PARTY");
   @Autowired CatalogConfigService config;
+
+  @Test
+  void publicApiAndProtectedRoutes(@Autowired MockMvc http) throws Exception {
+    clear();
+    http.perform(get("/api/health"))
+        .andExpect(MockMvcResultMatchers.status().isOk());
+    http.perform(get("/api/auth/session"))
+        .andExpect(MockMvcResultMatchers.status().isOk())
+        .andExpect(MockMvcResultMatchers.jsonPath("$.csrf").isNotEmpty())
+        .andExpect(MockMvcResultMatchers.jsonPath("$.registration").isBoolean());
+    http.perform(get("/api/admin/users"))
+        .andExpect(MockMvcResultMatchers.status().isUnauthorized());
+    http.perform(get("/api/openapi"))
+        .andExpect(MockMvcResultMatchers.status().isUnauthorized());
+  }
 
   @TestConfiguration
   static class Storage {

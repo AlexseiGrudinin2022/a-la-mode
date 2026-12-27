@@ -3,12 +3,12 @@
     <string name="reload">Обновить</string>
     <string name="change">Сервер · %1$s</string>
     <string name="title">Где ваш гардероб?</string>
-    <string name="hint">Подключитесь к той же сети Wi-Fi, что и компьютер с гардеробом. Введите адрес сайта, который открывается на телефоне.</string>
-    <string name="address">Адрес сервера</string>
-    <string name="local">Например, http://192.168.1.10:8080\nИспользуйте HTTP только в доверенной сети.</string>
+    <string name="hint">Подключитесь к той же сети Wi-Fi, что и компьютер с гардеробом. Введите адрес сервера с /api в конце.</string>
+    <string name="address">Адрес API</string>
+    <string name="local">Например, http://192.168.1.10:8080/api\nИспользуйте HTTP только в доверенной сети.</string>
     <string name="connect">Подключиться</string>
     <string name="busy">Проверяем соединение…</string>
-    <string name="invalid">Проверьте адрес. Для домашней сети укажите IP компьютера и порт, для внешнего сервера используйте HTTPS.</string>
+    <string name="invalid">Укажите адрес с /api в конце. Для внешнего сервера используйте HTTPS.</string>
     <string name="offline">Гардероб недоступен. Проверьте адрес, Wi-Fi и запуск сайта на компьютере.</string>
     <string name="cancel">Вернуться в гардероб</string>
     <string name="no_app">Не удалось открыть приложение. Попробуйте выбрать другой файл.</string>

@@ -93,7 +93,7 @@ public final class MainActivity extends Activity {
                     return;
                 }
                 address.setText(next.toString());
-                change.setText(getString(R.string.change, next.getAuthority()));
+                change.setText(getString(R.string.change, next.getAuthority() + next.getPath()));
                 showSite();
                 browser.open(next);
             });

@@ -6,6 +6,7 @@ namespace ALaMode;
 /// <summary>Проверяет адрес и ответ Spring до открытия формы входа.</summary>
 internal static class ServerAddress
 {
+    private const string ApiPath = "/api";
     private static readonly HttpClient Client = new(new HttpClientHandler
     {
         AllowAutoRedirect = false,
@@ -18,11 +19,21 @@ internal static class ServerAddress
         if (!address.Contains("://")) address = "http://" + address;
         if (address.Contains('\\') || !Uri.TryCreate(address, UriKind.Absolute, out var url)
             || url.Scheme is not ("http" or "https") || url.Port is < 1 or > 65535
-            || url.UserInfo != "" || url.AbsolutePath != "/" || url.Query != "" || url.Fragment != "")
-            throw new FormatException("Введите адрес без логина, пароля и пути. Например, http://192.168.1.10:8080");
+            || url.UserInfo != "" || url.Query != "" || url.Fragment != ""
+            || !HasApiPath(address))
+            throw new FormatException("Укажите адрес API, например http://192.168.1.10:8080/api");
         if (url.Scheme == "http" && !IsLocal(url))
             throw new FormatException("Для внешнего сервера укажите адрес с https://");
-        return url;
+        return new Uri(url, ApiPath);
+    }
+
+    private static bool HasApiPath(string address)
+    {
+        // Проверяем введённый путь до нормализации сегментов и экранирования в Uri.
+        int index = address.IndexOf('/', address.IndexOf("://", StringComparison.Ordinal) + 3);
+        if (index < 0) return false;
+        string path = address[index..];
+        return path == ApiPath || path == ApiPath + "/";
     }
 
     private static bool IsLocal(Uri uri)
@@ -36,7 +47,7 @@ internal static class ServerAddress
 
     public static async Task VerifyAsync(Uri server, CancellationToken stop)
     {
-        using var response = await Client.GetAsync(new Uri(server, "api/v1/auth/session"), stop);
+        using var response = await Client.GetAsync(new Uri(server.AbsoluteUri + "/auth/session"), stop);
         response.EnsureSuccessStatusCode();
         using var data = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(stop));
         var root = data.RootElement;
