@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   changes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       backend: ${{ steps.paths.outputs.backend }}
       frontend: ${{ steps.paths.outputs.frontend }}
@@ -28,15 +28,15 @@ jobs:
   backend:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
-      contents: read
+      contents: write
       packages: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
-      - run: docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --target registry -t local:backend backend
+      - run: docker build --provenance=false --sbom=false --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --target registry -t local:backend backend
       - if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master')
         run: bash .github/publish-image.sh backend
         env:
@@ -45,15 +45,15 @@ jobs:
   frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
-      contents: read
+      contents: write
       packages: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
-      - run: docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t local:frontend frontend
+      - run: docker build --provenance=false --sbom=false --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t local:frontend frontend
       - if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master')
         run: bash .github/publish-image.sh frontend
         env:
@@ -62,7 +62,7 @@ jobs:
   android:
     needs: changes
     if: needs.changes.outputs.android == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -71,11 +71,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           gradle-version: '8.13'
           cache-disabled: true
-      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - run: test -f "$ANDROID_HOME/platforms/android-36/android.jar"
       - run: gradle -p clients/android --no-daemon testReleaseUnitTest lintRelease assembleRelease -PclientBuild="$GITHUB_RUN_NUMBER"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -112,7 +112,7 @@ jobs:
       (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master') &&
       (needs.android.result == 'success' || needs.windows.result == 'success') &&
       needs.android.result != 'failure' && needs.windows.result != 'failure'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     concurrency: release-${{ github.ref }}
     permissions:
       contents: write
@@ -132,7 +132,7 @@ jobs:
           path: input
       - name: Ensure signing tools
         if: needs.android.result == 'success'
-        run: sdkmanager 'build-tools;35.0.0'
+        run: test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - name: Sign and verify APK
         if: needs.android.result == 'success'
         shell: bash
