@@ -35,6 +35,7 @@ export const INTERVAL_MS = {
   catalog: 60_000,
   notice: 3_000,
   connection: 30_000,
+  weather: 3_600_000,
   geolocation: 5_000,
   positionAge: 600_000,
 } as const

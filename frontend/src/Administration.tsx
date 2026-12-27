@@ -98,7 +98,7 @@ function WeatherForm({
           <input
             value={w.city}
             maxLength={LIMITS.city}
-            placeholder="При отказе — средняя для Москвы"
+            placeholder="По умолчанию — Москва"
             onChange={(e) => change({ ...w, city: e.target.value })}
           />
         </label>

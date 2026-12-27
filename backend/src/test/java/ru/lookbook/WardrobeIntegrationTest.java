@@ -306,7 +306,8 @@ class WardrobeIntegrationTest {
         .extracting(Item::kind)
         .contains(Kind.KNIT, Kind.BOOTS)
         .doesNotContain(Kind.JACKET);
-    assertThat(cold.suggestions()).extracting(Product::id).contains("puffer");
+    assertThat(cold.suggestions()).extracting(Product::id).contains("puffer").doesNotContain("cap");
+    assertThat(hot.suggestions()).extracting(Product::id).contains("cap");
     assertThat(hot.items())
         .extracting(Item::kind)
         .contains(Kind.SNEAKERS)
