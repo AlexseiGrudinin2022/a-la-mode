@@ -40,7 +40,7 @@ public class CatalogConfigService {
         garments.existsByOwnerIdAndDemo(CurrentUser.id(), false),
         weather.season() == null ? WeatherService.currentSeason() : weather.season(),
         personal.categories(),
-        weather.city(),
+        WeatherService.fallbackCity(weather.city()),
         weather.temperature(),
         rules.revision(),
         personal.version(),

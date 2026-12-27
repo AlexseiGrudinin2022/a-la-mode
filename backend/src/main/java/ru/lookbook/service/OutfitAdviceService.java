@@ -36,11 +36,19 @@ class OutfitAdviceService {
     if (event.automatic()) {
       automatic(products, event, items, all, weather);
     }
+    var eligible =
+        rules.offers().stream()
+            .filter(Dto.Offer::enabled)
+            .filter(
+                offer ->
+                    !event.weather()
+                        || weather.season() == null
+                        || climate.suitableName(offer.name(), weather))
+            .map(Dto.Offer::id)
+            .collect(Collectors.toSet());
     var suggestions =
         products.entrySet().stream()
-            .filter(
-                p ->
-                    rules.offers().stream().anyMatch(o -> o.enabled() && o.id().equals(p.getKey())))
+            .filter(p -> eligible.contains(p.getKey()))
             .filter(p -> !shopping.owned(p.getKey(), all))
             .limit(rules.limit())
             .map(p -> shopping.product(rules, p.getKey(), p.getValue()))

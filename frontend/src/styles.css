@@ -1535,6 +1535,14 @@ input[type='checkbox'] {
   border-top: 1px solid var(--line);
   padding-top: 13px;
 }
+.weatherManual {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--grey);
+}
 .weather .row {
   gap: 8px;
 }

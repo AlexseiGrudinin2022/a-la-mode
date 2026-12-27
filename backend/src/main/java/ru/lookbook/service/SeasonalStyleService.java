@@ -86,14 +86,18 @@ public class SeasonalStyleService {
     return INSULATED.stream().anyMatch(name::contains);
   }
 
+  /** Учитывает явные признаки лёгких и утеплённых вещей в гардеробе и в каталоге Ozon. */
+  boolean suitableName(String title, Conditions c) {
+    String name = title.toLowerCase(Locale.ROOT);
+    if (insulated(name)) {
+      return !c.warm() && c.air != Air.MILD;
+    }
+    return !c.cold() || LIGHT.stream().noneMatch(name::contains);
+  }
+
   /** Проверяет допустимость вещи при заданных условиях. */
   boolean suitable(Item item, Conditions c) {
-    String name = item.name().toLowerCase(Locale.ROOT);
-    if (insulated(name)) {
-      if (c.warm() || c.air == Air.MILD) {
-        return false;
-      }
-    } else if (c.cold() && LIGHT.stream().anyMatch(name::contains)) {
+    if (!suitableName(item.name(), c)) {
       return false;
     }
     return switch (item.kind()) {

@@ -1,6 +1,9 @@
 package ru.lookbook.service;
 
 import jakarta.annotation.PreDestroy;
+import java.time.Clock;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.SequencedMap;
 import java.util.concurrent.CompletableFuture;
@@ -23,10 +26,11 @@ class ObservationService {
   static final int CAPACITY = 256;
   private static final int MAX_REQUESTS = 4, TIMEOUT_SECONDS = 7;
   private static final long RETRY_MS = TimeUnit.SECONDS.toMillis(30),
-      TTL_MS = TimeUnit.MINUTES.toMillis(10);
+      TTL_MS = TimeUnit.HOURS.toMillis(1);
 
   private final YandexPageService page;
   private final YandexApiService api;
+  private final Clock clock;
   private final ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor();
   private final Semaphore permits = new Semaphore(MAX_REQUESTS);
 
@@ -51,7 +55,7 @@ class ObservationService {
 
   /** Помечает отсутствие наблюдения для короткого повторного интервала. */
   private Sample unavailable() {
-    return new Sample(null, NORMAL, System.currentTimeMillis());
+    return new Sample(null, NORMAL, clock.millis());
   }
 
   /** Выбирает источник по наличию ключа и проверяет полученную температуру. */
@@ -65,7 +69,7 @@ class ObservationService {
       if (temperature < Limits.TEMP_MIN || temperature > Limits.TEMP_MAX) {
         return unavailable();
       }
-      return new Sample(temperature, api.configured() ? API : PAGE, System.currentTimeMillis());
+      return new Sample(temperature, api.configured() ? API : PAGE, clock.millis());
     } catch (InterruptedException ex) {
       Thread.currentThread().interrupt();
       return unavailable();
@@ -76,16 +80,19 @@ class ObservationService {
     }
   }
 
-  /** Повторно использует выполняющийся запрос или ещё свежее наблюдение. */
-  private synchronized CompletableFuture<Sample> request(Coordinates point) {
-    long now = System.currentTimeMillis();
+  /** Объединяет параллельные запросы и обновляет показания с началом нового местного часа. */
+  private synchronized CompletableFuture<Sample> request(Coordinates point, ZoneId zone) {
+    var instant = clock.instant();
+    long now = instant.toEpochMilli();
+    long hourStart = instant.atZone(zone).truncatedTo(ChronoUnit.HOURS).toInstant().toEpochMilli();
     cache
-        .values()
+        .entrySet()
         .removeIf(
-            f -> {
-              var sample = f.getNow(null);
+            entry -> {
+              var sample = entry.getValue().getNow(null);
               return sample != null
-                  && now - sample.at > (sample.temperature == null ? RETRY_MS : TTL_MS);
+                  && (now - sample.at >= (sample.temperature == null ? RETRY_MS : TTL_MS)
+                      || entry.getKey().equals(point) && sample.at < hourStart);
             });
     if (cache.size() >= CAPACITY && !cache.containsKey(point)) {
       cache.pollFirstEntry();
@@ -98,7 +105,8 @@ class ObservationService {
     try {
       return request(
               new Coordinates(
-                  LocationService.round(p.latitude()), LocationService.round(p.longitude())))
+                  LocationService.round(p.latitude()), LocationService.round(p.longitude())),
+              p.zone())
           .get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
     } catch (InterruptedException ex) {
       Thread.currentThread().interrupt();

@@ -1,9 +1,10 @@
 package ru.lookbook.service;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Month;
-import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import ru.lookbook.dto.Catalog.Season;
@@ -19,6 +20,7 @@ public class WeatherService {
   private final ClimateNormalService normals;
   private final LocationService locations;
   private final ObservationService observations;
+  private final Clock clock;
 
   /** Показывает, настроен ли ключ погодного API. */
   boolean configured() {
@@ -48,9 +50,14 @@ public class WeatherService {
     };
   }
 
+  /** Выбирает резервный город для подбора без координат. */
+  static String fallbackCity(String city) {
+    return city.isBlank() ? DEFAULT_CITY : city;
+  }
+
   /** Получает норму для города без обращения к сети. */
   Dto.Weather normal(String city) {
-    return result(locations.city(city.isBlank() ? DEFAULT_CITY : city), true);
+    return result(locations.city(fallbackCity(city)), true);
   }
 
   /** Определяет погоду по данным устройства или выбранному городу. */
@@ -60,14 +67,23 @@ public class WeatherService {
 
   /** Объединяет наблюдение, местное время и среднюю температуру для даты. */
   private Dto.Weather result(LocationService.Point p, boolean offline) {
-    var now = ZonedDateTime.now(p.zone());
+    var live = offline ? null : observations.current(p);
+    var now = clock.instant().atZone(p.zone());
+    var nextHour = now.truncatedTo(ChronoUnit.HOURS).plusHours(1);
+    long refreshInSeconds = ChronoUnit.SECONDS.between(now.withNano(0), nextHour);
     var date = now.toLocalDate();
     int average = normals.estimate(p.latitude(), p.longitude(), date);
     Season season = season(date, p.latitude() < 0);
-    var live = offline ? null : observations.current(p);
     if (live == null || live.temperature() == null) {
       return new Dto.Weather(
-          p.label(), average, season, "", average, ObservationService.NORMAL, date.toString());
+          p.label(),
+          average,
+          season,
+          "",
+          average,
+          ObservationService.NORMAL,
+          date.toString(),
+          refreshInSeconds);
     }
     var time =
         Instant.ofEpochMilli(live.at()).atZone(p.zone()).toLocalTime().withSecond(0).withNano(0);
@@ -78,6 +94,7 @@ public class WeatherService {
         time.toString(),
         average,
         live.source(),
-        date.toString());
+        date.toString(),
+        refreshInSeconds);
   }
 }
