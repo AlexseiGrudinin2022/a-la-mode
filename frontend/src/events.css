@@ -1,0 +1,212 @@
+.eventTools,
+.eventRow,
+.eventTitle,
+.eventGroup,
+.eventChoices,
+.eventChoices button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.eventTools {
+  flex-wrap: wrap;
+}
+.eventList,
+.eventPane {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 6px 2px 2px;
+}
+.dialogBody:has(.eventPane, .eventList) {
+  max-height: 92dvh;
+}
+.eventRow {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.eventTitle {
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.eventTitle strong {
+  display: block;
+  font-size: 15px;
+}
+.eventTitle small,
+.eventPane small {
+  display: block;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--grey);
+  margin-top: 5px;
+}
+.eventTabs,
+.eventIcons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.eventTabs {
+  background: var(--paper);
+  border-radius: 14px;
+  padding: 4px;
+}
+.eventTabs button,
+.eventIcons button,
+.eventChoices button {
+  border-radius: 11px;
+  min-height: 39px;
+  font-weight: 750;
+  font-size: 14px;
+}
+.eventIcons {
+  grid-template-columns: repeat(8, 1fr);
+  gap: 7px;
+}
+.eventIcons button {
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  min-height: 44px;
+}
+.eventPane {
+  margin: 0;
+  border: 0;
+  min-width: 0;
+  height: min(475px, 56dvh);
+}
+.eventPane h3 {
+  font-size: 15px;
+  margin: 0 0 9px;
+}
+.eventPane textarea {
+  width: 100%;
+  border-radius: 12px;
+  padding: 12px;
+  font: inherit;
+  font-weight: 500;
+  color: inherit;
+  border: 1px solid var(--line);
+  outline-color: var(--pink);
+  resize: vertical;
+  min-height: 72px;
+}
+.eventGroup {
+  flex-direction: row;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+.eventGroup select {
+  width: min(52%, 190px);
+  height: 39px;
+}
+.eventChoices {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.eventChoices button {
+  border-radius: 30px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  padding: 6px 13px;
+}
+.eventChoices i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #9998;
+}
+.eventTabs button[aria-pressed='true'],
+.eventChoices button[aria-pressed='true'] {
+  background: var(--ink);
+  color: white;
+  border-color: var(--ink);
+}
+.eventIcons button[aria-pressed='true'] {
+  background: var(--blush);
+  box-shadow: inset 0 0 0 2px var(--pink);
+  color: #a11050;
+}
+.eventChecks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.eventChecks label {
+  border: 1px solid var(--line);
+  padding: 10px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.eventChecks label:has(input:checked) {
+  background: var(--blush);
+  border-color: var(--soft);
+}
+.eventChecks b {
+  margin-left: auto;
+  color: #a11050;
+}
+.eventFooter {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+@media (max-width: 560px) {
+  .dialogBody:has(.eventPane, .eventList) {
+    padding: 15px;
+    gap: 12px;
+  }
+  .dialogBody:has(.eventPane, .eventList) h2 {
+    font-size: 18px;
+  }
+  .eventTabs {
+    gap: 0;
+    padding: 2px;
+  }
+  .eventTabs button {
+    font-size: clamp(11px, 3.3vw, 14px);
+    padding: 0;
+  }
+  .eventIcons {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .eventChecks {
+    grid-template-columns: 1fr;
+  }
+  .eventRow {
+    gap: 5px;
+  }
+  .eventRow .icon {
+    width: 34px;
+    height: 34px;
+  }
+  .eventRow .adminGlyph {
+    display: none;
+  }
+  .eventTitle small {
+    font-size: 11px;
+  }
+  .eventGroup select {
+    padding: 0 4px;
+    font-size: 13px;
+  }
+  .eventTools .btn {
+    flex: 1;
+    white-space: nowrap;
+  }
+  .eventFooter {
+    padding-top: 10px;
+  }
+}
+@media (max-height: 480px) {
+  .dialogBody:has(.eventPane, .eventList) {
+    max-height: none;
+  }
+  .eventPane {
+    height: auto;
+    overflow: visible;
+  }
+}

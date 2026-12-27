@@ -20,6 +20,7 @@ public class CatalogConfigService {
   private final SettingsService settings;
   private final FolderService categories;
   private final WeatherService weatherProvider;
+  private final OccasionService occasions;
 
   /** Собирает справочники, личные категории и погодные значения для открытия приложения. */
   @Transactional(readOnly = true)
@@ -35,9 +36,7 @@ public class CatalogConfigService {
             .toList(),
         Arrays.stream(Color.values()).map(c -> new Option(c.name(), c.label, c.hex)).toList(),
         Arrays.stream(Style.values()).map(s -> new Option(s.name(), s.label, null)).toList(),
-        rules.events().stream()
-            .map(o -> new Option(o.id().name(), o.name(), o.enabled() ? "active" : "hidden"))
-            .toList(),
+        occasions.available(rules),
         garments.existsByOwnerIdAndDemo(CurrentUser.id(), false),
         weather.season() == null ? WeatherService.currentSeason() : weather.season(),
         personal.categories(),

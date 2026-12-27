@@ -58,14 +58,16 @@ public final class Catalog {
   }
 
   /** Функциональная группа для комплектования образов. */
+  @RequiredArgsConstructor
   public enum Group {
-    UPPER,
-    LOWER,
-    DRESS,
-    OUTER,
-    SHOES,
-    BAG,
-    ACCESSORY
+    UPPER("Верх"),
+    LOWER("Низ"),
+    DRESS("Платья"),
+    OUTER("Верхняя одежда"),
+    SHOES("Обувь"),
+    BAG("Сумки"),
+    ACCESSORY("Аксессуары");
+    public final String label;
   }
 
   /** Вид вещи с названием и группой. */
@@ -130,15 +132,23 @@ public final class Catalog {
     public final String label;
   }
 
-  /** Повод для подбора образа. */
-  @RequiredArgsConstructor
-  public enum Occasion {
-    CAFE("Кафе"),
-    CONCERT("Концерт"),
-    WALK("Прогулка"),
-    OFFICE("Офис"),
-    DATE("Свидание"),
-    PARTY("Вечеринка");
-    public final String label;
+  /** Набор значков для конструктора мероприятий. */
+  public enum EventIcon {
+    CAFE,
+    CONCERT,
+    WALK,
+    OFFICE,
+    DATE,
+    PARTY,
+    STAR,
+    CAMERA,
+    PLANE,
+    MUSIC,
+    GIFT,
+    SPORT,
+    SUN,
+    MOON,
+    BOOK,
+    SPARKLES
   }
 }

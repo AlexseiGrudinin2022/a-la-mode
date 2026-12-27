@@ -9,19 +9,17 @@ import {
   ShoppingBag,
   Sparkles,
   Trash2,
-  Coffee,
-  Guitar,
-  Trees,
-  BriefcaseBusiness,
-  Heart,
-  PartyPopper,
   Download,
 } from 'lucide-react'
-import { api, label, message, type Look, type Product, type Purchase } from './api'
+import { eventIcons } from './eventIcons'
+import { api, message, type Look, type Product, type Purchase } from './api'
 import { Conditions, useWeather, type ForecastProps } from './Weather'
 import { Dialog, Generate, useCatalog } from './common'
 
 type Actions = { purchases: Purchase[]; order: (p: Product, bought: boolean) => Promise<void> }
+
+const eventLabel = (events: { id: string; label: string }[], id: string) =>
+  events.find((e) => e.id === id)?.label ?? 'Сохранённый образ'
 
 const collage = (look: Look) => API_BASE + 'collages?items=' + look.items.map((i) => i.id).join(',')
 
@@ -36,7 +34,7 @@ function Composition({ look }: { look: Look }) {
         <img
           className="lookPicture"
           src={collage(look)}
-          alt={'Коллаж · ' + label(cfg.occasions, look.occasion)}
+          alt={'Коллаж · ' + eventLabel(cfg.occasions, look.occasion)}
           onError={() => fail(true)}
         />
       )}
@@ -54,7 +52,7 @@ function Composition({ look }: { look: Look }) {
         {!failed && (
           <a
             className="btn"
-            download={'a-la-mode-' + look.occasion.toLowerCase() + '.png'}
+            download={'a-la-mode-' + (look.occasion || 'look').toLowerCase() + '.png'}
             href={collage(look)}
           >
             <Download />
@@ -160,7 +158,7 @@ export function Saved({
                 alt={l.items.map((i) => i.name).join(', ')}
                 src={collage(l)}
               />
-              <h3>{label(cfg.occasions, l.occasion)}</h3>
+              <h3>{eventLabel(cfg.occasions, l.occasion)}</h3>
               <Conditions look={l} />
             </button>
           ))}
@@ -170,14 +168,6 @@ export function Saved({
   )
 }
 
-const events: Record<string, typeof Coffee> = {
-  CAFE: Coffee,
-  CONCERT: Guitar,
-  WALK: Trees,
-  OFFICE: BriefcaseBusiness,
-  DATE: Heart,
-  PARTY: PartyPopper,
-}
 type Props = Actions &
   ForecastProps & {
     saved?: Look
@@ -188,10 +178,13 @@ type Props = Actions &
   }
 
 export function Stylist({ saved, demo, close, purchases, order, refresh, add, city, rememberCity }: Props) {
-  const forecast = useWeather({ city, rememberCity, skip: !!saved })
   const cfg = useCatalog()
-  const enabled = cfg.occasions.filter((o) => o.group !== 'hidden')
-  const [event, select] = useState(saved?.occasion ?? enabled[0].id)
+  const enabled = cfg.occasions
+  const [chosen, select] = useState(saved?.occasion ?? enabled[0]?.id)
+  const selected = enabled.find((e) => e.id === chosen) ?? enabled[0]
+  const event = saved?.occasion ?? selected?.id
+  const weather = !!selected?.weather
+  const forecast = useWeather({ city, rememberCity, skip: !!saved || !weather })
   const [variant, setVariant] = useState(0)
   const [look, show] = useState(saved)
   const [busy, wait] = useState(false)
@@ -215,7 +208,7 @@ export function Stylist({ saved, demo, close, purchases, order, refresh, add, ci
         occasion: event,
         demo,
         variant: n,
-        ...forecast.conditions,
+        ...(weather ? forecast.conditions : {}),
       })
       notice(!!look && look.items.map((i) => i.id).join() === next.items.map((i) => i.id).join())
       show(next)
@@ -245,7 +238,7 @@ export function Stylist({ saved, demo, close, purchases, order, refresh, add, ci
   return (
     <Dialog
       wide={!!look && !confirm}
-      title={confirm ? 'Удалить образ?' : look ? label(cfg.occasions, event) : 'Куда собираетесь?'}
+      title={confirm ? 'Удалить образ?' : look ? eventLabel(cfg.occasions, event) : 'Куда собираетесь?'}
       close={close}
     >
       {error && <p role="alert">{error}</p>}
@@ -261,12 +254,14 @@ export function Stylist({ saved, demo, close, purchases, order, refresh, add, ci
             </button>
           </div>
         </>
+      ) : !look && !selected ? (
+        <p>Пока нет доступных событий. Обратитесь к администратору.</p>
       ) : !look ? (
         <>
           <p>{demo ? 'Подбор из демогардероба' : 'Подбор из вашего гардероба'}</p>
           <div className="columns events">
             {enabled.map((o) => {
-              const Icon = events[o.id]
+              const [Icon] = eventIcons[o.icon] ?? eventIcons.STAR
               return (
                 <button key={o.id} aria-pressed={event === o.id} disabled={busy} onClick={() => select(o.id)}>
                   <Icon />
@@ -275,8 +270,16 @@ export function Stylist({ saved, demo, close, purchases, order, refresh, add, ci
               )
             })}
           </div>
-          {forecast.fields}
-          <button className="btn dark" disabled={busy || forecast.disabled} onClick={() => generate(0)}>
+          {weather ? (
+            forecast.fields
+          ) : (
+            <p className="eventNotice">Для этого события сезон и температура не учитываются.</p>
+          )}
+          <button
+            className="btn dark"
+            disabled={busy || (weather && forecast.disabled)}
+            onClick={() => generate(0)}
+          >
             <Sparkles />
             Собрать образ
           </button>
@@ -297,6 +300,12 @@ export function Stylist({ saved, demo, close, purchases, order, refresh, add, ci
               </button>
             )}
           </div>
+          {!!look.missing.length && (
+            <p className="eventNotice" role="status">
+              Не хватает обязательных вещей из групп «{look.missing.join('», «')}». Добавьте их в гардероб,
+              чтобы сохранить образ.
+            </p>
+          )}
           {look.items.length ? (
             <>
               <Composition key={collage(look)} look={look} />
@@ -322,7 +331,7 @@ export function Stylist({ saved, demo, close, purchases, order, refresh, add, ci
                       <RefreshCw />
                       Другой вариант
                     </button>
-                    <button className="btn dark grow" disabled={busy} onClick={save}>
+                    <button className="btn dark grow" disabled={busy || !!look.missing.length} onClick={save}>
                       <Bookmark />
                       Сохранить образ
                     </button>
@@ -332,6 +341,7 @@ export function Stylist({ saved, demo, close, purchases, order, refresh, add, ci
             </>
           ) : (
             <>
+              {look.tip && <p>{look.tip}</p>}
               <p>Пока нет подходящих вещей. Добавьте их в гардероб или посмотрите предложения ниже.</p>
               <button className="btn dark" onClick={add}>
                 <Plus />

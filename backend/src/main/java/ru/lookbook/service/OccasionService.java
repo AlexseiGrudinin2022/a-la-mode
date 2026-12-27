@@ -1,98 +1,90 @@
 package ru.lookbook.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-import ru.lookbook.dto.Catalog.Occasion;
-import ru.lookbook.dto.Catalog.Style;
+import ru.lookbook.dto.Catalog.Group;
 import ru.lookbook.dto.Dto;
+import ru.lookbook.dto.Dto.EventOption;
+import ru.lookbook.dto.Dto.EventRule;
+import ru.lookbook.dto.Dto.Item;
 
-/** Определяет требования к образу для каждого мероприятия. */
+/** Определяет доступные пользователю события и проверяет состав комплекта. */
 @Service
 class OccasionService {
-  /** Предпочтительные стили, вещи и советы для мероприятия. */
-  record Theme(
-      List<Style> styles,
-      boolean outer,
-      String top,
-      String bottom,
-      String shoes,
-      String detail,
-      String tip,
-      String accent) {}
+  private static final String RESOURCE = "occasions.json";
+  private final List<EventRule> defaults;
 
-  /** Возвращает приоритеты стилей, типы вещей и подсказки для мероприятия. */
-  Theme theme(Occasion event) {
-    return switch (event) {
-      case CONCERT ->
-          new Theme(
-              List.of(Style.BOLD, Style.CASUAL),
-              true,
-              "top",
-              "jeans",
-              "boots",
-              "chain",
-              "Оставьте руки свободными. Для танцпола подойдёт компактная сумка через плечо.",
-              "Металл добавит контраст к тёмным тканям.");
-      case CAFE ->
-          new Theme(
-              List.of(Style.CASUAL, Style.CLASSIC),
-              false,
-              "shirt",
-              "jeans",
-              "sneakers",
-              "scarf",
-              "Сделайте одну вещь цветовым акцентом, остальные подберите в спокойных тонах.",
-              "Повяжите платок на шею или на ручку сумки.");
-      case WALK ->
-          new Theme(
-              List.of(Style.SPORT, Style.CASUAL),
-              true,
-              "tee",
-              "jeans",
-              "sneakers",
-              "cap",
-              "Для долгой прогулки выбирайте обувь, в которой удобно пройти весь маршрут.",
-              "Козырёк пригодится в солнечный день.");
-      case OFFICE ->
-          new Theme(
-              List.of(Style.CLASSIC, Style.CASUAL),
-              false,
-              "shirt",
-              "pants",
-              "boots",
-              "belt",
-              "Выберите лаконичные линии и спокойную палитру. Учитывайте дресс-код офиса.",
-              "Ремень подчеркнёт линию талии.");
-      case DATE ->
-          new Theme(
-              List.of(Style.ROMANTIC, Style.EVENING),
-              false,
-              "shirt",
-              "pants",
-              "boots",
-              "scarf",
-              "Сделайте акцент на фактуре ткани и добавьте небольшую сумку.",
-              "Мягкий платок сделает образ нежнее.");
-      case PARTY ->
-          new Theme(
-              List.of(Style.EVENING, Style.BOLD),
-              false,
-              "top",
-              "pants",
-              "boots",
-              "chain",
-              "Сочетайте гладкую ткань с блестящей деталью. Одного украшения достаточно.",
-              "Цепочка отразит свет и выделит линию шеи.");
-    };
+  OccasionService(ObjectMapper json) throws IOException {
+    var resource = new ClassPathResource(RESOURCE);
+    defaults = List.of(json.readValue(resource.getContentAsByteArray(), EventRule[].class));
   }
 
-  /** Проверяет доступность выбранного мероприятия в текущих настройках. */
-  void requireEvent(Dto.Settings rules, Occasion event) {
-    if (rules.events().stream().noneMatch(o -> o.id() == event && o.enabled())) {
-      throw new ResponseStatusException(
-          HttpStatus.CONFLICT, "Событие отключено. Обновите гардероб и выберите другое.");
+  /** Возвращает исходные шаблоны для первой установки и восстановления. */
+  List<EventRule> defaults() {
+    return defaults;
+  }
+
+  /** Дополняет настройки ранних версий, сохраняя пользовательское название и видимость. */
+  EventRule upgrade(EventRule rule) {
+    if (rule.icon() != null) {
+      return rule;
     }
+    var original =
+        defaults.stream().filter(e -> e.id().equals(rule.id())).findFirst().orElseThrow();
+    return EventValidationService.named(original, rule.id(), rule.name(), rule.enabled());
+  }
+
+  private boolean allowed(EventRule rule, long account) {
+    return rule.enabled() && (rule.users().isEmpty() || rule.users().contains(account));
+  }
+
+  /** Исключает скрытые события и не раскрывает аудиторию другим пользователям. */
+  List<EventOption> available(Dto.Settings settings) {
+    long account = CurrentUser.id();
+    return settings.events().stream()
+        .filter(rule -> allowed(rule, account))
+        .map(rule -> new EventOption(rule.id(), rule.name(), rule.icon(), rule.weather()))
+        .toList();
+  }
+
+  /** Ищет доступное событие, в том числе при просмотре сохранённых образов. */
+  Optional<EventRule> find(Dto.Settings settings, String id) {
+    long account = CurrentUser.id();
+    return settings.events().stream()
+        .filter(rule -> rule.id().equals(id) && allowed(rule, account))
+        .findFirst();
+  }
+
+  /** Применяет одинаковую проверку доступа при генерации и сохранении. */
+  EventRule requireEvent(Dto.Settings settings, String id) {
+    return find(settings, id)
+        .orElseThrow(
+            () ->
+                new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Событие недоступно. Обновите гардероб и выберите другое."));
+  }
+
+  /** Проверяет группу одежды и перечень подходящих видов аксессуаров. */
+  static boolean accepts(EventRule rule, Item item) {
+    var group = item.kind().group;
+    return (rule.required().contains(group) || rule.optional().contains(group))
+        && (group != Group.ACCESSORY
+            || rule.accessories().isEmpty()
+            || rule.accessories().contains(item.kind()));
+  }
+
+  /** Возвращает названия обязательных групп, для которых не нашлось вещей. */
+  static List<String> missing(EventRule rule, List<Item> items) {
+    return rule.required().stream()
+        .filter(g -> items.stream().noneMatch(i -> i.kind().group == g))
+        .map(g -> g.label)
+        .toList();
   }
 }

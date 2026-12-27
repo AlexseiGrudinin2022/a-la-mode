@@ -15,9 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 import ru.lookbook.config.Limits;
 import ru.lookbook.dto.Catalog.Group;
 import ru.lookbook.dto.Catalog.Kind;
-import ru.lookbook.dto.Catalog.Occasion;
 import ru.lookbook.dto.Dto.Category;
-import ru.lookbook.dto.Dto.EventRule;
 import ru.lookbook.dto.Dto.Offer;
 import ru.lookbook.dto.Dto.Settings;
 import ru.lookbook.dto.Dto.WeatherRules;
@@ -36,7 +34,7 @@ final class SettingsValidationService {
   }
 
   /** Отклоняет запрос с заданным пояснением при нарушении условия. */
-  private static void check(boolean ok, String message) {
+  static void check(boolean ok, String message) {
     if (!ok) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
@@ -94,24 +92,6 @@ final class SettingsValidationService {
       }
       result.add(new Category(id, label, c.icon(), c.kinds()));
     }
-    return result;
-  }
-
-  /** Проверяет набор доступных мероприятий. */
-  static List<EventRule> events(List<EventRule> edits) {
-    var ids = EnumSet.allOf(Occasion.class);
-    var names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-    var result = new ArrayList<EventRule>();
-    for (var e : edits) {
-      String label = name(e.name());
-      check(
-          ids.remove(e.id()) && names.add(label),
-          "Названия и коды событий должны быть уникальными.");
-      result.add(new EventRule(e.id(), label, e.enabled()));
-    }
-    check(
-        ids.isEmpty() && edits.stream().anyMatch(EventRule::enabled),
-        "Сохраните все события и включите хотя бы одно.");
     return result;
   }
 

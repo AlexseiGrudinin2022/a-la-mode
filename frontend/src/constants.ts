@@ -9,6 +9,8 @@ export const LIMITS = {
   passwordMin: 10,
   passwordMax: 72,
   label: 36,
+  eventTip: 500,
+  events: 64,
   city: 90,
   temperatureMin: -90,
   temperatureMax: 60,

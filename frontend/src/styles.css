@@ -612,7 +612,20 @@ video {
 .preview img {
   max-height: 100%;
 }
+.eventNotice {
+  padding: 12px 14px;
+  background: var(--blush);
+  border-radius: 12px;
+}
+.dialogBody h2, .saved h3, .events button {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
 .events {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-height: 42dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   gap: 10px;
 }
 .events button {
@@ -629,6 +642,7 @@ video {
   background: var(--blush);
 }
 .events svg {
+  flex: none;
   width: 21px;
 }
 .actions,
@@ -738,10 +752,12 @@ input[type='checkbox'] {
   .btn:hover,
   .pill:hover,
   .icon:hover,
-  .menu button:hover,
-  .events button:hover {
+  .menu button:hover {
     background: var(--blush);
     color: var(--ink);
+    border-color: var(--pink);
+  }
+  .events button:hover {
     border-color: var(--pink);
   }
   .dark:hover,
@@ -1609,7 +1625,7 @@ input[type='checkbox'] {
     padding: 10px 8px;
     line-height: 1.3;
   }
-  .events button:last-child {
+  .events button:last-child:nth-child(odd) {
     grid-column: span 2;
   }
 }

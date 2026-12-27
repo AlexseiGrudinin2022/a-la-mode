@@ -7,8 +7,9 @@ import lombok.NoArgsConstructor;
 import ru.lookbook.dto.Catalog.Air;
 import ru.lookbook.dto.Catalog.CategoryIcon;
 import ru.lookbook.dto.Catalog.Color;
+import ru.lookbook.dto.Catalog.EventIcon;
+import ru.lookbook.dto.Catalog.Group;
 import ru.lookbook.dto.Catalog.Kind;
-import ru.lookbook.dto.Catalog.Occasion;
 import ru.lookbook.dto.Catalog.Presentation;
 import ru.lookbook.dto.Catalog.Role;
 import ru.lookbook.dto.Catalog.Season;
@@ -47,8 +48,26 @@ public final class Dto {
       Air summer,
       Air autumn) {}
 
-  /** Название мероприятия и его доступность для подбора. */
-  public record EventRule(Occasion id, String name, boolean enabled) {}
+  /** Правила выбора вещей, рекомендаций и аудитории мероприятия. */
+  public record EventRule(
+      String id,
+      String name,
+      boolean enabled,
+      EventIcon icon,
+      List<Style> styles,
+      List<Color> colors,
+      List<Group> required,
+      List<Group> optional,
+      List<Kind> accessories,
+      boolean weather,
+      boolean layer,
+      String tip,
+      List<String> products,
+      boolean automatic,
+      List<Long> users) {}
+
+  /** Публичное представление без списка пользователей и внутренних правил. */
+  public record EventOption(String id, String label, EventIcon icon, boolean weather) {}
 
   /** Карточка предложения Ozon в общих настройках. */
   public record Offer(String id, String name, String url, boolean enabled) {}
@@ -77,7 +96,7 @@ public final class Dto {
       List<Option> kinds,
       List<Option> colors,
       List<Option> styles,
-      List<Option> occasions,
+      List<EventOption> occasions,
       boolean hasPersonal,
       Season season,
       List<Category> categories,
@@ -145,17 +164,18 @@ public final class Dto {
   /** Состав образа, условия и рекомендации покупок. */
   public record Look(
       Long id,
-      Occasion occasion,
+      String occasion,
       String tip,
       List<Item> items,
       List<Product> suggestions,
+      List<String> missing,
       Season season,
       Integer temperature) {}
 
   /** Мероприятие, погодные условия и номер запрошенного варианта. */
   public record Plan(
-      Occasion occasion, boolean demo, int variant, Season season, Integer temperature) {
-    public Plan(Occasion occasion, boolean demo, int variant) {
+      String occasion, boolean demo, int variant, Season season, Integer temperature) {
+    public Plan(String occasion, boolean demo, int variant) {
       this(occasion, demo, variant, null, null);
     }
   }
@@ -168,8 +188,8 @@ public final class Dto {
 
   /** Состав и условия образа для сохранения. */
   public record Save(
-      Occasion occasion, boolean demo, List<Long> items, Season season, Integer temperature) {
-    public Save(Occasion occasion, boolean demo, List<Long> items) {
+      String occasion, boolean demo, List<Long> items, Season season, Integer temperature) {
+    public Save(String occasion, boolean demo, List<Long> items) {
       this(occasion, demo, items, null, null);
     }
   }

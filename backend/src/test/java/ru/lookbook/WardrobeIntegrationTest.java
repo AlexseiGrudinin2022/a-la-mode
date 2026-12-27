@@ -17,22 +17,25 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import ru.lookbook.dto.Catalog.Color;
+import ru.lookbook.dto.Catalog.EventIcon;
 import ru.lookbook.dto.Catalog.Group;
 import ru.lookbook.dto.Catalog.Kind;
-import ru.lookbook.dto.Catalog.Occasion;
 import ru.lookbook.dto.Catalog.Role;
 import ru.lookbook.dto.Catalog.Season;
 import ru.lookbook.dto.Catalog.Style;
 import ru.lookbook.dto.Dto.Edit;
+import ru.lookbook.dto.Dto.EventRule;
 import ru.lookbook.dto.Dto.Item;
 import ru.lookbook.dto.Dto.Order;
 import ru.lookbook.dto.Dto.Plan;
 import ru.lookbook.dto.Dto.Preview;
 import ru.lookbook.dto.Dto.Product;
 import ru.lookbook.dto.Dto.Save;
+import ru.lookbook.dto.Dto.Settings;
 import ru.lookbook.repository.ObjectRepository;
 import ru.lookbook.service.AccountService;
 import ru.lookbook.service.CatalogConfigService;
@@ -41,6 +44,7 @@ import ru.lookbook.service.DraftService;
 import ru.lookbook.service.OutfitService;
 import ru.lookbook.service.PhotoService;
 import ru.lookbook.service.PhotoViewService;
+import ru.lookbook.service.SettingsService;
 import ru.lookbook.service.ShoppingService;
 import ru.lookbook.service.WardrobeService;
 
@@ -55,6 +59,8 @@ import ru.lookbook.service.WardrobeService;
 @Transactional
 @Import(WardrobeIntegrationTest.Storage.class)
 class WardrobeIntegrationTest {
+  private static final List<String> EVENTS =
+      List.of("CAFE", "CONCERT", "WALK", "OFFICE", "DATE", "PARTY");
   @Autowired CatalogConfigService config;
 
   @TestConfiguration
@@ -85,7 +91,7 @@ class WardrobeIntegrationTest {
     org.springframework.security.core.context.SecurityContextHolder.getContext()
         .setAuthentication(
             org.springframework.security.authentication.UsernamePasswordAuthenticationToken
-                .authenticated(user, null, List.of()));
+                .authenticated(user, null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
   }
 
   @org.junit.jupiter.api.AfterEach
@@ -138,7 +144,7 @@ class WardrobeIntegrationTest {
 
   @Test
   void collageUsesOnlyRequestedWardrobeItems() throws Exception {
-    for (var event : Occasion.values()) {
+    for (var event : EVENTS) {
       var look = outfits.generate(new Plan(event, true, 0));
       var file = collages.render(look.items().stream().map(Item::id).toList());
       assertThat(file.mediaType()).isEqualTo("image/png");
@@ -159,11 +165,119 @@ class WardrobeIntegrationTest {
   @Autowired OutfitService outfits;
   @Autowired ShoppingService shopping;
 
+  @Autowired SettingsService settings;
+
+  private Settings events(List<EventRule> rules) {
+    var previous = settings.current();
+    return settings
+        .change(
+            new Settings(
+                previous.revision(),
+                previous.categories(),
+                previous.weather(),
+                rules,
+                previous.offers(),
+                previous.limit(),
+                previous.registration()))
+        .settings();
+  }
+
+  @Test
+  void customEventSurvivesRenamingAndKeepsSavedItemsWhenDeleted() {
+    var original = settings.current();
+    var rule =
+        new EventRule(
+            null,
+            "Вернисаж",
+            true,
+            EventIcon.STAR,
+            List.of(Style.CLASSIC),
+            List.of(Color.BLACK),
+            List.of(Group.UPPER, Group.LOWER),
+            List.of(),
+            List.of(),
+            false,
+            false,
+            "Совет",
+            List.of("puffer"),
+            false,
+            List.of(1L));
+    var created = events(List.of(rule)).events().getFirst();
+    assertThat(created.id()).hasSize(32);
+    var plan = new Plan(created.id(), true, 0, Season.WINTER, -45);
+    var look = outfits.generate(plan);
+    assertThat(look.items())
+        .extracting(i -> i.kind().group)
+        .containsExactly(Group.UPPER, Group.LOWER);
+    assertThat(look.temperature()).isNull();
+    assertThat(look.season()).isNull();
+    assertThat(look.tip()).isEqualTo("Совет");
+    assertThat(look.suggestions()).extracting(Product::id).containsExactly("puffer");
+    var saved =
+        outfits.save(new Save(created.id(), true, look.items().stream().map(Item::id).toList()));
+    events(
+        List.of(
+            new EventRule(
+                created.id(),
+                "Выставка",
+                true,
+                created.icon(),
+                created.styles(),
+                created.colors(),
+                created.required(),
+                created.optional(),
+                created.accessories(),
+                true,
+                false,
+                "",
+                List.of(),
+                false,
+                List.of())));
+    assertThat(config.config().occasions().getFirst().label()).isEqualTo("Выставка");
+    assertThat(outfits.saved(true).getFirst().occasion()).isEqualTo(created.id());
+    events(original.events());
+    var previous = outfits.saved(true).getFirst();
+    assertThat(previous.occasion()).isEmpty();
+    assertThat(previous.items()).isEqualTo(saved.items());
+    assertThat(previous.suggestions()).isEmpty();
+    assertThatThrownBy(() -> outfits.generate(plan)).isInstanceOf(ResponseStatusException.class);
+  }
+
+  @Test
+  void missingRequiredGroupBlocksSavingIncompleteOutfit() {
+    var rule =
+        new EventRule(
+            null,
+            "Выставка",
+            true,
+            EventIcon.CAMERA,
+            List.of(),
+            List.of(),
+            List.of(Group.UPPER, Group.LOWER),
+            List.of(),
+            List.of(),
+            false,
+            false,
+            "",
+            List.of(),
+            false,
+            List.of());
+    var key = events(List.of(rule)).events().getFirst().id();
+    assertThat(outfits.generate(new Plan(key, false, 0)).missing()).containsExactly("Верх", "Низ");
+    var top =
+        wardrobe.all(true).stream()
+            .filter(i -> i.kind().group == Group.UPPER)
+            .findFirst()
+            .orElseThrow();
+    assertThatThrownBy(() -> outfits.save(new Save(key, true, List.of(top.id()))))
+        .isInstanceOf(ResponseStatusException.class);
+  }
+
   @Test
   void allOccasionsUseRealItemsAndProvideOzonAlternatives() {
     var all = wardrobe.all(true);
     assertThat(all).hasSize(12);
-    for (var event : Occasion.values()) {
+    for (var event : EVENTS) {
       var look = outfits.generate(new Plan(event, true, 0));
       assertThat(look.items()).isNotEmpty().isSubsetOf(all);
       assertThat(look.items().stream().map(i -> i.kind().group)).doesNotHaveDuplicates();
@@ -175,20 +289,19 @@ class WardrobeIntegrationTest {
                 assertThat(p.search()).contains("/search/?text=");
               });
     }
-    var dress = outfits.generate(new Plan(Occasion.DATE, true, 0, Season.SPRING, 18));
+    var dress = outfits.generate(new Plan("DATE", true, 0, Season.SPRING, 18));
     assertThat(dress.items())
         .extracting(i -> i.kind().group)
         .contains(Group.DRESS)
         .doesNotContain(Group.UPPER, Group.LOWER);
-    var first = outfits.generate(new Plan(Occasion.CONCERT, true, 0));
-    assertThat(outfits.generate(new Plan(Occasion.CONCERT, true, 1)).items())
-        .isNotEqualTo(first.items());
+    var first = outfits.generate(new Plan("CONCERT", true, 0));
+    assertThat(outfits.generate(new Plan("CONCERT", true, 1)).items()).isNotEqualTo(first.items());
   }
 
   @Test
   void temperatureTakesPriorityAndIsSavedWithTheOutfit() {
-    var cold = outfits.generate(new Plan(Occasion.WALK, true, 0, Season.SUMMER, -8));
-    var hot = outfits.generate(new Plan(Occasion.WALK, true, 0, Season.WINTER, 31));
+    var cold = outfits.generate(new Plan("WALK", true, 0, Season.SUMMER, -8));
+    var hot = outfits.generate(new Plan("WALK", true, 0, Season.WINTER, 31));
     assertThat(cold.items())
         .extracting(Item::kind)
         .contains(Kind.KNIT, Kind.BOOTS)
@@ -216,8 +329,8 @@ class WardrobeIntegrationTest {
 
   @Test
   void seasonsAreUsefulWithoutAnyWeatherRequest() {
-    var winter = outfits.generate(new Plan(Occasion.CAFE, true, 0, Season.WINTER, null));
-    var summer = outfits.generate(new Plan(Occasion.CAFE, true, 0, Season.SUMMER, null));
+    var winter = outfits.generate(new Plan("CAFE", true, 0, Season.WINTER, null));
+    var summer = outfits.generate(new Plan("CAFE", true, 0, Season.SUMMER, null));
     assertThat(winter.items()).extracting(Item::kind).contains(Kind.KNIT, Kind.BOOTS);
     assertThat(summer.items())
         .extracting(Item::kind)
@@ -227,13 +340,12 @@ class WardrobeIntegrationTest {
 
   @Test
   void sparseWardrobeNeverBorrowsExamples() {
-    var empty = outfits.generate(new Plan(Occasion.CAFE, false, 0));
+    var empty = outfits.generate(new Plan("CAFE", false, 0));
     assertThat(empty.items()).isEmpty();
     assertThat(empty.suggestions()).hasSize(3);
     assertThatThrownBy(
             () ->
-                outfits.save(
-                    new Save(Occasion.CAFE, false, List.of(wardrobe.all(true).getFirst().id()))))
+                outfits.save(new Save("CAFE", false, List.of(wardrobe.all(true).getFirst().id()))))
         .isInstanceOf(ResponseStatusException.class);
   }
 
@@ -255,7 +367,7 @@ class WardrobeIntegrationTest {
         item.id(), new Edit("Мои джинсы", Kind.JEANS, Color.SKY, Style.CASUAL, false, null));
     wardrobe.favorite(item.id(), true);
     assertThat(wardrobe.page(false, 0, 10).items().getFirst().favorite()).isTrue();
-    outfits.save(new Save(Occasion.WALK, false, List.of(item.id())));
+    outfits.save(new Save("WALK", false, List.of(item.id())));
     assertThat(outfits.saved(false).getFirst().items().getFirst().name()).isEqualTo("Мои джинсы");
     wardrobe.delete(item.id());
     assertThat(outfits.saved(false)).isEmpty();
@@ -300,9 +412,9 @@ class WardrobeIntegrationTest {
         photos.analyze(
             new MockMultipartFile(
                 "file", new ClassPathResource("demo/02.png").getContentAsByteArray()));
-    var key = outfits.generate(new Plan(Occasion.CAFE, true, 0)).suggestions().getFirst().id();
+    var key = outfits.generate(new Plan("CAFE", true, 0)).suggestions().getFirst().id();
     var purchase = shopping.put(new ru.lookbook.dto.Dto.Order(key, true, true));
-    var look = outfits.save(new Save(Occasion.CAFE, true, List.of(old.id())));
+    var look = outfits.save(new Save("CAFE", true, List.of(old.id())));
     var visitor =
         accounts.register(
             new ru.lookbook.dto.Dto.Credentials("visitor", "visitor-password"),

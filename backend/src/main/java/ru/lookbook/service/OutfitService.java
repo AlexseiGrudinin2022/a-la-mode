@@ -10,7 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import ru.lookbook.dto.Catalog.Air;
 import ru.lookbook.dto.Catalog.Group;
+import ru.lookbook.dto.Catalog.Season;
 import ru.lookbook.dto.Dto;
+import ru.lookbook.dto.Dto.EventRule;
 import ru.lookbook.dto.Dto.Item;
 import ru.lookbook.entity.Look;
 import ru.lookbook.repository.LookRepository;
@@ -29,21 +31,28 @@ public class OutfitService {
   private final SeasonalStyleService climate;
   private final SettingsService settings;
 
+  private Conditions conditions(
+      EventRule event, Season season, Integer temperature, Dto.Settings rules) {
+    return event.weather()
+        ? climate.conditions(season, temperature, rules.weather())
+        : new Conditions(null, null, Air.MILD);
+  }
+
   /** Согласует мероприятие и погоду с настройками, затем подбирает вещи и советы. */
   @Transactional(readOnly = true)
   public Dto.Look generate(Dto.Plan plan) {
     var rules = settings.current();
-    occasions.requireEvent(rules, plan.occasion());
-    var weather = climate.conditions(plan.season(), plan.temperature(), rules.weather());
+    var event = occasions.requireEvent(rules, plan.occasion());
+    var weather = conditions(event, plan.season(), plan.temperature(), rules);
     var all = wardrobe.all(plan.demo());
-    var selected = selection.select(all, plan, occasions.theme(plan.occasion()), weather);
-    return advice.describe(rules, null, plan.occasion(), selected, all, weather);
+    var selected = selection.select(all, plan, event, weather);
+    return advice.describe(rules, null, event, selected, all, weather);
   }
 
   /** Проверяет принадлежность выбранных вещей и сохраняет состав образа. */
   public Dto.Look save(Dto.Save request) {
     var rules = settings.current();
-    occasions.requireEvent(rules, request.occasion());
+    var event = occasions.requireEvent(rules, request.occasion());
     var all = wardrobe.all(request.demo());
     var items = resolve(request.items(), all);
     var groups = items.stream().map(i -> i.kind().group).collect(Collectors.toSet());
@@ -52,16 +61,20 @@ public class OutfitService {
             && (groups.contains(Group.UPPER) || groups.contains(Group.LOWER))) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Проверьте сочетание вещей.");
     }
+    if (items.stream().anyMatch(i -> !OccasionService.accepts(event, i))
+        || !OccasionService.missing(event, items).isEmpty()) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Состав не соответствует событию. Соберите образ заново.");
+    }
     var entity = new Look();
     entity.setOwnerId(CurrentUser.id());
     entity.setDemo(request.demo());
-    var weather = climate.conditions(request.season(), request.temperature(), rules.weather());
+    var weather = conditions(event, request.season(), request.temperature(), rules);
     entity.setSeason(weather.season());
     entity.setTemperature(weather.temperature());
     entity.setOccasion(request.occasion());
     entity.setItems(new ArrayList<>(request.items()));
-    return advice.describe(
-        rules, looks.save(entity).getId(), request.occasion(), items, all, weather);
+    return advice.describe(rules, looks.save(entity).getId(), event, items, all, weather);
   }
 
   /** Восстанавливает выбранные вещи владельца по идентификаторам. */
@@ -80,19 +93,30 @@ public class OutfitService {
     var rules = settings.current();
     var all = wardrobe.all(demo);
     return looks.findByOwnerIdAndDemoOrderByIdDesc(CurrentUser.id(), demo).stream()
-        .map(
-            look ->
-                advice.describe(
-                    rules,
-                    look.getId(),
-                    look.getOccasion(),
-                    resolve(look.getItems(), all),
-                    all,
-                    look.getSeason() == null
-                        ? new Conditions(null, null, Air.MILD)
-                        : climate.conditions(
-                            look.getSeason(), look.getTemperature(), rules.weather())))
+        .map(look -> savedLook(rules, all, look))
         .toList();
+  }
+
+  /** Оставляет владельцу вещи и коллаж при удалении события или отзыве доступа. */
+  private Dto.Look savedLook(Dto.Settings rules, List<Item> all, Look look) {
+    var items = resolve(look.getItems(), all);
+    var event = occasions.find(rules, look.getOccasion());
+    if (event.isEmpty()) {
+      return new Dto.Look(
+          look.getId(),
+          "",
+          "Событие больше недоступно.",
+          items,
+          List.of(),
+          List.of(),
+          look.getSeason(),
+          look.getTemperature());
+    }
+    var weather =
+        look.getSeason() == null
+            ? new Conditions(null, null, Air.MILD)
+            : conditions(event.get(), look.getSeason(), look.getTemperature(), rules);
+    return advice.describe(rules, look.getId(), event.get(), items, all, weather);
   }
 
   /** Удаляет образ по идентификатору и владельцу. */

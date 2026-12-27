@@ -1,13 +1,15 @@
 package ru.lookbook.service;
 
 import static ru.lookbook.service.SettingsValidationService.categories;
-import static ru.lookbook.service.SettingsValidationService.events;
 import static ru.lookbook.service.SettingsValidationService.offers;
 import static ru.lookbook.service.SettingsValidationService.weather;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Arrays;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -17,10 +19,8 @@ import ru.lookbook.config.SecurityConfig;
 import ru.lookbook.dto.Catalog.CategoryIcon;
 import ru.lookbook.dto.Catalog.Group;
 import ru.lookbook.dto.Catalog.Kind;
-import ru.lookbook.dto.Catalog.Occasion;
 import ru.lookbook.dto.Dto.Administration;
 import ru.lookbook.dto.Dto.Category;
-import ru.lookbook.dto.Dto.EventRule;
 import ru.lookbook.dto.Dto.Settings;
 import ru.lookbook.entity.AppSettings;
 import ru.lookbook.repository.GarmentRepository;
@@ -29,13 +29,16 @@ import ru.lookbook.repository.SettingsRepository;
 /** Управляет общей конфигурацией и начальным набором значений приложения. */
 @Service
 @Transactional(readOnly = true)
-public class SettingsService {
+@Order(-3)
+public class SettingsService implements ApplicationRunner {
   private static final int SETTINGS_ID = 1, DEFAULT_RECOMMENDATIONS = 3;
 
   private final SettingsRepository repository;
   private final GarmentRepository garments;
   private final ObjectMapper json;
   private final Settings defaults;
+  private final OccasionService occasions;
+  private final EventValidationService validation;
   private final WeatherService weatherProvider;
 
   public SettingsService(
@@ -43,40 +46,63 @@ public class SettingsService {
       GarmentRepository garments,
       ObjectMapper json,
       ProductCatalogService products,
+      OccasionService occasions,
+      EventValidationService validation,
       WeatherService weatherProvider) {
     this.repository = repository;
     this.garments = garments;
     this.weatherProvider = weatherProvider;
     this.json = json;
+    this.occasions = occasions;
+    this.validation = validation;
     var categories =
         Arrays.stream(Group.values())
             .map(
                 group ->
                     new Category(
                         group.name(),
-                        switch (group) {
-                          case UPPER -> "Верх";
-                          case LOWER -> "Низ";
-                          case DRESS -> "Платья";
-                          case OUTER -> "Верхняя одежда";
-                          case SHOES -> "Обувь";
-                          case BAG -> "Сумки";
-                          case ACCESSORY -> "Аксессуары";
-                        },
+                        group.label,
                         CategoryIcon.valueOf(group.name()),
                         Arrays.stream(Kind.values()).filter(k -> k.group == group).toList()))
             .toList();
-    var events =
-        Arrays.stream(Occasion.values()).map(o -> new EventRule(o, o.label, true)).toList();
     defaults =
         new Settings(
             0L,
             categories,
             SeasonalStyleService.DEFAULTS,
-            events,
+            occasions.defaults(),
             products.defaults(),
             DEFAULT_RECOMMENDATIONS,
             true);
+  }
+
+  /** При первой установке записывает настройки в БД, при обновлении дополняет прежние события. */
+  @Override
+  @Transactional
+  public void run(ApplicationArguments args) {
+    var row = repository.forUpdate();
+    var settings = read(row);
+    if (row.getPayload() == null || settings.events().stream().anyMatch(e -> e.icon() == null)) {
+      var events = settings.events().stream().map(occasions::upgrade).toList();
+      write(
+          row,
+          new Settings(
+              settings.revision(),
+              settings.categories(),
+              settings.weather(),
+              events,
+              settings.offers(),
+              settings.limit(),
+              settings.registration()));
+    }
+  }
+
+  private void write(AppSettings row, Settings settings) {
+    try {
+      row.setPayload(json.writeValueAsString(settings));
+    } catch (JsonProcessingException ex) {
+      throw new IllegalStateException(ex);
+    }
   }
 
   /** Читает сохранённые параметры с учётом исходных значений. */
@@ -131,7 +157,7 @@ public class SettingsService {
             old.revision(),
             categories(edit.categories(), old.categories()),
             weather(edit.weather()),
-            events(edit.events()),
+            validation.validate(edit.events(), old, defaults),
             offers(edit.offers(), defaults),
             edit.limit(),
             edit.registration());
@@ -144,11 +170,7 @@ public class SettingsService {
     if (!deleted.isEmpty()) {
       garments.resetCategories(deleted);
     }
-    try {
-      row.setPayload(json.writeValueAsString(next));
-    } catch (JsonProcessingException ex) {
-      throw new IllegalStateException(ex);
-    }
+    write(row, next);
     repository.flush();
     return new Administration(read(row), defaults, weatherProvider.configured());
   }

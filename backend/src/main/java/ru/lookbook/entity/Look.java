@@ -16,7 +16,6 @@ import java.util.List;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
-import ru.lookbook.dto.Catalog.Occasion;
 import ru.lookbook.dto.Catalog.Season;
 
 /** Хранит состав образа, мероприятие и условия при сохранении. */
@@ -32,8 +31,7 @@ public class Look {
 
   private long ownerId;
 
-  @Enumerated(EnumType.STRING)
-  private Occasion occasion;
+  private String occasion;
 
   private boolean demo;
 

@@ -124,7 +124,7 @@ export function useWeather({ city, rememberCity, skip }: ForecastProps & { skip:
     return () => {
       sequence.current++
     }
-  }, [connection])
+  }, [connection, skip])
   function manual() {
     mode.current = 'manual'
     sequence.current++

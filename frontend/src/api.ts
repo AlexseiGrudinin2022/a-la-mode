@@ -1,3 +1,4 @@
+import type { EventIcon } from './eventIcons'
 import { API_BASE, APP_EVENTS } from './constants'
 export type Option = { id: string; label: string; group: string }
 export type Category = { id: string; name: string; icon: string; kinds: string[] }
@@ -12,7 +13,7 @@ export type Config = {
   kinds: Option[]
   colors: Option[]
   styles: Option[]
-  occasions: Option[]
+  occasions: { id: string; label: string; icon: EventIcon; weather: boolean }[]
   hasPersonal: boolean
   season: Season
 }
@@ -49,6 +50,7 @@ export type Look = {
   tip: string
   items: Item[]
   suggestions: Product[]
+  missing: string[]
 }
 export type Purchase = { id: number; product: Product; bought: boolean }
 export type Wardrobe = { items: Item[]; looks: Look[]; purchases: Purchase[] }

@@ -10,11 +10,11 @@ import {
   ChevronRight,
   RotateCcw,
   Check,
-  Eye,
-  EyeOff,
 } from 'lucide-react'
 import { version } from '../package.json'
 import { api, message, type Account, type Category, type Season } from './api'
+import EventManager from './EventManager'
+import type { EventRule, Offer } from './eventRules'
 import { Users } from './Account'
 import { Dialog } from './common'
 import Categories from './Categories'
@@ -33,12 +33,11 @@ type WeatherRules = {
   summer: string
   autumn: string
 }
-type Offer = { id: string; name: string; url: string; enabled: boolean }
 type Settings = {
   revision: number
   categories: Category[]
   weather: WeatherRules
-  events: { id: string; name: string; enabled: boolean }[]
+  events: EventRule[]
   offers: Offer[]
   limit: number
   registration: boolean
@@ -49,7 +48,7 @@ const parts = {
   users: ['Пользователи', 'Учётные записи и роли', UsersRound],
   categories: ['Категории по умолчанию', 'Начальный набор папок', Shapes],
   weather: ['Погода и сезоны', 'Местоположение и границы температур', CloudSun],
-  events: ['События', 'Названия и доступность для подбора', CalendarDays],
+  events: ['События', 'Конструктор образов и доступ', CalendarDays],
   offers: ['Товары Ozon', 'Карточки и число рекомендаций', ShoppingBag],
   system: ['Система', 'Регистрация и версия приложения', Settings2],
 } as const
@@ -263,6 +262,19 @@ export default function Administration({ me, close, changed }: Props) {
         }}
       />
     )
+  if (section === 'events')
+    return (
+      <EventManager
+        events={draft.events}
+        defaults={data.defaults.events}
+        groups={data.defaults.categories}
+        offers={draft.offers}
+        limit={draft.limit}
+        back={back}
+        close={close}
+        save={(events) => save({ ...draft, events })}
+      />
+    )
   const selected = draft.offers[offer]
   function updateOffer(p: Partial<Offer>) {
     if (draft) edit({ ...draft, offers: draft.offers.map((o, i) => (i === offer ? { ...o, ...p } : o)) })
@@ -274,9 +286,7 @@ export default function Administration({ me, close, changed }: Props) {
         ? { registration: defaults.registration }
         : section === 'offers'
           ? { offers: defaults.offers, limit: defaults.limit }
-          : section === 'weather'
-            ? { weather: defaults.weather }
-            : { events: defaults.events }
+          : { weather: defaults.weather }
     edit({ ...draft!, ...values })
     reset((n) => n + 1)
     fail('')
@@ -311,40 +321,6 @@ export default function Administration({ me, close, changed }: Props) {
             configured={data.yandexConfigured}
             change={(weather) => edit({ ...draft, weather })}
           />
-        )}
-        {section === 'events' && (
-          <>
-            <p>Значок глаза определяет, можно ли выбрать событие. Сохранённые образы останутся доступны.</p>
-            {draft.events.map((event, i) => {
-              const update = (patch: Partial<typeof event>) =>
-                edit({
-                  ...draft,
-                  events: draft.events.map((row, n) => (n === i ? { ...row, ...patch } : row)),
-                })
-              return (
-                <div key={event.id} className="row eventRule">
-                  <label className="grow">
-                    <input
-                      aria-label={data.defaults.events.find((o) => o.id === event.id)?.name}
-                      required
-                      maxLength={LIMITS.label}
-                      value={event.name}
-                      onChange={(e) => update({ name: e.target.value })}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="icon"
-                    aria-label={(event.enabled ? 'Скрыть ' : 'Показать ') + event.name}
-                    aria-pressed={event.enabled}
-                    onClick={() => update({ enabled: !event.enabled })}
-                  >
-                    {event.enabled ? <Eye /> : <EyeOff />}
-                  </button>
-                </div>
-              )
-            })}
-          </>
         )}
         {section === 'offers' && (
           <>

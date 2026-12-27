@@ -17,8 +17,9 @@ import ru.lookbook.config.Limits;
 import ru.lookbook.dto.Catalog.Air;
 import ru.lookbook.dto.Catalog.CategoryIcon;
 import ru.lookbook.dto.Catalog.Color;
+import ru.lookbook.dto.Catalog.EventIcon;
+import ru.lookbook.dto.Catalog.Group;
 import ru.lookbook.dto.Catalog.Kind;
-import ru.lookbook.dto.Catalog.Occasion;
 import ru.lookbook.dto.Catalog.Presentation;
 import ru.lookbook.dto.Catalog.Role;
 import ru.lookbook.dto.Catalog.Season;
@@ -66,9 +67,26 @@ public final class Model {
       @NotNull Air summer,
       @NotNull Air autumn) {}
 
-  /** Название мероприятия и его доступность для подбора. */
+  /** Правила выбора вещей, рекомендаций и аудитории мероприятия. */
   public record EventRule(
-      @NotNull Occasion id, @NotBlank @Size(max = Limits.LABEL) String name, boolean enabled) {}
+      @Size(max = Limits.EVENT_KEY) String id,
+      @NotBlank @Size(max = Limits.LABEL) String name,
+      boolean enabled,
+      @NotNull EventIcon icon,
+      @NotNull List<@NotNull Style> styles,
+      @NotNull List<@NotNull Color> colors,
+      @NotNull List<@NotNull Group> required,
+      @NotNull List<@NotNull Group> optional,
+      @NotNull List<@NotNull Kind> accessories,
+      boolean weather,
+      boolean layer,
+      @NotNull @Size(max = Limits.EVENT_TIP) String tip,
+      @NotNull @Size(max = Limits.OFFER_COUNT) List<@NotBlank String> products,
+      boolean automatic,
+      @NotNull @Size(max = Limits.EVENT_USERS) List<@NotNull Long> users) {}
+
+  /** Публичное представление без списка пользователей и внутренних правил. */
+  public record EventOption(String id, String label, EventIcon icon, boolean weather) {}
 
   /** Карточка предложения Ozon в общих настройках. */
   public record Offer(
@@ -104,7 +122,7 @@ public final class Model {
       List<Option> kinds,
       List<Option> colors,
       List<Option> styles,
-      List<Option> occasions,
+      List<EventOption> occasions,
       boolean hasPersonal,
       Season season,
       List<Category> categories,
@@ -172,16 +190,17 @@ public final class Model {
   /** Состав образа, условия и рекомендации покупок. */
   public record Look(
       Long id,
-      Occasion occasion,
+      String occasion,
       String tip,
       List<Item> items,
       List<Product> suggestions,
+      List<String> missing,
       Season season,
       Integer temperature) {}
 
   /** Мероприятие, погодные условия и номер запрошенного варианта. */
   public record Plan(
-      @NotNull Occasion occasion,
+      @NotBlank @Size(max = Limits.EVENT_KEY) String occasion,
       boolean demo,
       @Min(0) @Max(Limits.VARIANT_MAX) int variant,
       Season season,
@@ -195,7 +214,7 @@ public final class Model {
 
   /** Состав и условия образа для сохранения. */
   public record Save(
-      @NotNull Occasion occasion,
+      @NotBlank @Size(max = Limits.EVENT_KEY) String occasion,
       boolean demo,
       @NotEmpty @Size(max = Limits.LOOK_ITEMS) List<@NotNull Long> items,
       Season season,
