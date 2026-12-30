@@ -145,7 +145,8 @@ public final class Dto {
   public record Image(byte[] data, String mediaType) {}
 
   /** Предложение покупки со ссылками и объяснением выбора. */
-  public record Product(String id, String name, String url, String search, String reason) {}
+  public record Product(
+      String id, String name, String url, String search, String reason, String details) {}
 
   /** Город или координаты устройства, смещение времени и признак работы без сети. */
   public record City(

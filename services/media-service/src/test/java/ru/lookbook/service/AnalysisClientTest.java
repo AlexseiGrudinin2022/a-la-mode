@@ -21,7 +21,7 @@ class AnalysisClientTest {
     var frame =
         new Analysis()
             .version(PhotoRecipe.VERSION)
-            .modelSet("alamode-onnx-1")
+            .modelSet(PhotoRecipe.MODEL_SET)
             .width(1200)
             .height(900)
             .steps(java.util.Collections.nCopies(24, item));

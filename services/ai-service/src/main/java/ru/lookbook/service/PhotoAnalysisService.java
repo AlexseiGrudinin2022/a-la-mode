@@ -14,7 +14,6 @@ import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import ru.lookbook.dto.Catalog.Color;
-import ru.lookbook.dto.Catalog.Group;
 import ru.lookbook.dto.Catalog.Kind;
 import ru.lookbook.dto.PhotoRecipe.Action;
 import ru.lookbook.dto.PhotoRecipe.Mode;
@@ -162,7 +161,8 @@ class PhotoAnalysisService {
         var pixels = (BitSet) first.region.pixels().clone();
         pixels.or(pair.get().region.pixels());
         var combined = frame.isolate(original, pixels);
-        results.add(render.onWhite(combined, first.image.color()).result(first.kind, pixels));
+        var kind = first.kind == Kind.SHOES ? pair.get().kind : first.kind;
+        results.add(render.onWhite(combined, first.image.color()).result(kind, pixels));
         found.remove(pair.get());
       } else {
         results.add(first.image.result(first.kind, first.region.pixels()));
@@ -171,22 +171,9 @@ class PhotoAnalysisService {
     return results;
   }
 
-  /** Проверяет взаимное расположение парных предметов одного типа. */
   private boolean pair(Candidate first, Candidate second) {
-    if (first.kind != second.kind || first.image.color() != second.image.color()) {
-      return false;
-    }
-    if (first.kind.group != Group.SHOES && first.kind != Kind.JEWELRY) {
-      return false;
-    }
-    var a = first.region;
-    var b = second.region;
-    double ratio = (double) a.pixels().cardinality() / b.pixels().cardinality();
-    return ratio > .22
-        && ratio < 4.5
-        && Math.abs(a.centerY() - b.centerY()) < Math.max(a.height(), b.height()) * .75
-        && Math.abs(a.centerX() - b.centerX())
-            < Math.max(a.width(), b.width()) * (first.kind == Kind.JEWELRY ? 3.5 : 1.55);
+    return first.image.color() == second.image.color()
+        && PairMatcher.matches(first.kind, first.region, second.kind, second.region);
   }
 
   /** Распознаёт небольшую пару предметов по размерам и положению. */

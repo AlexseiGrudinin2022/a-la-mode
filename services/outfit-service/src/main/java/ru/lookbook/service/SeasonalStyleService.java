@@ -12,9 +12,25 @@ import ru.lookbook.dto.Dto.WeatherRules;
 /** Учитывает температуру и использует сезонную оценку при отсутствии измерения. */
 @Service
 public class SeasonalStyleService {
-  private static final List<String> INSULATED = List.of("утепл", "зимн", "пуховик", "парка");
+  private static final List<String> INSULATED =
+      List.of("утепл", "зимн", "пуховик", "парка", "тёпл", "тепл", "мехов");
   private static final List<String> LIGHT =
-      List.of("бомбер", "косух", "ветровк", "летн", "бейсболк", "кепк", "лёгк", "легк");
+      List.of(
+          "шелков",
+          "шёлков",
+          "соломен",
+          "сандал",
+          "босонож",
+          "шлёп",
+          "шлеп",
+          "бомбер",
+          "косух",
+          "ветровк",
+          "летн",
+          "бейсболк",
+          "кепк",
+          "лёгк",
+          "легк");
   private static final int SEASON_BONUS = 3, INSULATED_BONUS = 20;
   private static final int COLD_KNIT = 18, COOL_KNIT = 7, WARM_KNIT = -16;
   private static final int COLD_TEE = -10,
@@ -103,6 +119,7 @@ public class SeasonalStyleService {
     return switch (item.kind()) {
       case SHORTS -> c.warm() || c.air == Air.MILD;
       case GLASSES -> !c.cold();
+      case SHOES, SNEAKERS -> !c.cold() || insulated(item.name().toLowerCase(Locale.ROOT));
       case COAT -> c.cold() || c.air == Air.COOL;
       case HOODIE, KNIT, BOOTS -> c.air != Air.HOT;
       case BLAZER -> !c.cold() && !c.warm();
@@ -148,9 +165,25 @@ public class SeasonalStyleService {
   }
 
   /** Формирует совет о погоде для готового образа. */
-  String advice(Conditions c) {
+  String advice(Conditions c, List<Item> items) {
     return switch (c.air) {
-      case COLD -> "Для улицы подберите утеплённую верхнюю одежду, шапку и тёплую обувь.";
+      case COLD -> {
+        boolean outer =
+            items.stream().anyMatch(i -> i.kind().group == ru.lookbook.dto.Catalog.Group.OUTER);
+        boolean warmLayer =
+            items.stream()
+                .anyMatch(
+                    i ->
+                        i.kind() == Kind.KNIT || i.kind() == Kind.HOODIE || i.kind() == Kind.DRESS);
+        if (!outer) {
+          yield "На улице холодно. Добавьте тёплую верхнюю одежду.";
+        }
+        if (!warmLayer) {
+          yield "В комплекте не хватает тёплого слоя. Проверьте, подходят ли верхняя одежда и обувь"
+              + " для такой погоды.";
+        }
+        yield "Проверьте, достаточно ли утеплены верхняя одежда и обувь.";
+      }
       case COOL -> "Возьмите верхний слой, который легко снять в помещении.";
       case MILD -> "На вечер пригодится лёгкий жакет или ветровка.";
       case WARM -> "Выбирайте лёгкие ткани и свободную посадку.";

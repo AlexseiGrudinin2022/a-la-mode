@@ -99,6 +99,12 @@ def compare():
     assert other.call("purchases?demo=false") == []
     user.call("purchases/" + str(purchase["id"]), "DELETE")
     REPORT["looks"] = "generation, save, delete, purchases"
+    # Перекрывающиеся ботинки составляют одну пару, в том числе при повторе из MinIO.
+    pair = (DEMO / "10.png").read_bytes()
+    boots, = user.upload("previews/split", pair)
+    replay, = user.upload("previews/split", pair)
+    assert boots["kind"] == "BOOTS" and replay["image"] == boots["image"]
+    assert replay["draft"] != boots["draft"]
     data = (DEMO / "02.png").read_bytes()
     preview, = user.upload("previews/split", data)
     repeat, = user.upload("previews/split", data)

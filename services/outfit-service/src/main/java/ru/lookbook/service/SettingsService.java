@@ -4,7 +4,10 @@ import static ru.lookbook.service.SettingsValidationService.categories;
 import static ru.lookbook.service.SettingsValidationService.offers;
 import static ru.lookbook.service.SettingsValidationService.weather;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -62,11 +65,29 @@ public class SettingsService {
             true);
   }
 
-  /** При первой установке записывает настройки в БД, при обновлении дополняет прежние события. */
+  /** Сохраняет правки администратора и добавляет новые артикулы после обновления. */
   public Mono<Settings> current() {
     return repository
         .current()
-        .map(row -> row.payload() == null ? defaults : json.read(row.payload(), Settings.class));
+        .map(
+            row ->
+                row.payload() == null
+                    ? defaults
+                    : updatedCatalog(json.read(row.payload(), Settings.class)));
+  }
+
+  private Settings updatedCatalog(Settings saved) {
+    var present = saved.offers().stream().map(Dto.Offer::id).collect(Collectors.toSet());
+    var offers = new ArrayList<>(saved.offers());
+    defaults.offers().stream().filter(o -> !present.contains(o.id())).forEach(offers::add);
+    return new Settings(
+        saved.revision(),
+        saved.categories(),
+        saved.weather(),
+        saved.events(),
+        List.copyOf(offers),
+        saved.limit(),
+        saved.registration());
   }
 
   private Mono<Administration> admin(Settings rules) {
@@ -116,7 +137,7 @@ public class SettingsService {
         HttpStatus.CONFLICT, "Настройки уже изменились. Откройте меню заново.");
   }
 
-  private Settings validate(Settings edit, Settings old, java.util.List<Long> users) {
+  private Settings validate(Settings edit, Settings old, List<Long> users) {
     return new Settings(
         old.revision() + 1,
         categories(edit.categories(), old.categories()),

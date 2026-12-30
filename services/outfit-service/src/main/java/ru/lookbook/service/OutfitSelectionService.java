@@ -8,7 +8,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import ru.lookbook.dto.Catalog.Color;
 import ru.lookbook.dto.Catalog.Group;
 import ru.lookbook.dto.Dto;
 import ru.lookbook.dto.Dto.EventRule;
@@ -20,9 +19,7 @@ import ru.lookbook.service.SeasonalStyleService.Conditions;
 @Service
 class OutfitSelectionService {
   private static final int PER_GROUP = 5, MAX_BASES = 48;
-  private static final int FIRST_STYLE = 8, OTHER_STYLE = 5, COLOR_MATCH = 9, ACCENT_PENALTY = 5;
-  private static final Set<Color> NEUTRAL =
-      Set.of(Color.WHITE, Color.BLACK, Color.GREY, Color.BEIGE);
+  private static final int FIRST_STYLE = 11, OTHER_STYLE = 5, COLOR_MATCH = 9;
 
   private final SeasonalStyleService climate;
 
@@ -39,12 +36,10 @@ class OutfitSelectionService {
     return rule.weather() ? points + climate.score(item, weather) : points;
   }
 
-  /** Суммирует оценки и снижает результат за конкурирующие цветовые акценты. */
-  private int harmony(List<Item> items, EventRule rule, Conditions weather) {
-    long accents =
-        items.stream().map(Item::color).distinct().filter(c -> !NEUTRAL.contains(c)).count();
-    return items.stream().mapToInt(i -> score(i, rule, weather)).sum()
-        - ACCENT_PENALTY * (int) Math.max(0, accents - 1);
+  /** Сохраняет дробную часть оценки, чтобы не потерять небольшую разницу между вариантами. */
+  private double harmony(List<Item> items, EventRule rule, Conditions weather) {
+    return items.stream().mapToInt(i -> score(i, rule, weather)).average().orElse(0)
+        + OutfitHarmony.score(items);
   }
 
   /** Расширяет каждый комплект одним из вариантов следующей группы. */
@@ -94,8 +89,7 @@ class OutfitSelectionService {
     }
     expand(sets, top(grouped, Group.SHOES));
     Comparator<List<Item>> best =
-        Comparator.comparingInt(
-                (List<Item> outfit) -> harmony(outfit, rule, weather) / Math.max(1, outfit.size()))
+        Comparator.comparingDouble((List<Item> outfit) -> harmony(outfit, rule, weather))
             .reversed();
     sets.sort(best);
     // Ограничиваем число комбинаций до добавления верхней одежды и аксессуаров.
