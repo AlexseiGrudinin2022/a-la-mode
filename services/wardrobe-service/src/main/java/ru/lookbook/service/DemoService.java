@@ -15,8 +15,8 @@ import ru.lookbook.dto.Dto.Edit;
 class DemoService {
   private final ImportService importer;
 
-  Mono<Void> seed(long owner) {
-    var samples =
+  Mono<Void> seed(final long owner) {
+    final var samples =
         new Edit[] {
           new Edit("Базовая футболка", Kind.TEE, Color.WHITE, Style.CASUAL, false, null),
           new Edit("Прямые джинсы", Kind.JEANS, Color.BLUE, Style.CASUAL, true, null),

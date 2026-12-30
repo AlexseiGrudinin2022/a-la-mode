@@ -30,8 +30,8 @@ class HourlyWeatherTest {
   private final WeatherService weather =
       new WeatherService(normals, locations, observations, clock);
 
-  private void at(String value) {
-    var instant = Instant.parse(value);
+  private void at(final String value) {
+    final var instant = Instant.parse(value);
     Mockito.when(clock.instant()).thenReturn(instant);
     Mockito.when(clock.millis()).thenReturn(instant.toEpochMilli());
   }
@@ -42,17 +42,17 @@ class HourlyWeatherTest {
     Mockito.when(page.read(POINT.latitude(), POINT.longitude()))
         .thenReturn(Mono.just(9), Mono.just(11));
     at("2026-02-28T18:00:00Z");
-    var first = weather.current(REQUEST).block();
+    final var first = weather.current(REQUEST).block();
     assertThat(first.source()).isEqualTo("YANDEX_PAGE");
     assertThat(first.refreshInSeconds()).isEqualTo(1800);
     assertThat(first.season()).isEqualTo(Season.WINTER);
     assertThat(first.time()).isEqualTo("23:30");
     at("2026-02-28T18:29:59Z");
-    var cached = weather.current(REQUEST).block();
+    final var cached = weather.current(REQUEST).block();
     assertThat(cached.temperature()).isEqualTo(9);
     assertThat(cached.refreshInSeconds()).isOne();
     at("2026-02-28T18:30:00Z");
-    var next = weather.current(REQUEST).block();
+    final var next = weather.current(REQUEST).block();
     assertThat(next.temperature()).isEqualTo(11);
     assertThat(next.date()).isEqualTo("2026-03-01");
     assertThat(next.time()).isEqualTo("00:00");
@@ -67,7 +67,7 @@ class HourlyWeatherTest {
     Mockito.when(api.configured()).thenReturn(true);
     Mockito.when(api.read(POINT.latitude(), POINT.longitude())).thenReturn(Mono.just(0));
     Mockito.when(locations.locate(REQUEST)).thenReturn(POINT);
-    var result = weather.current(REQUEST).block();
+    final var result = weather.current(REQUEST).block();
     assertThat(result.source()).isEqualTo("YANDEX_API");
     assertThat(result.temperature()).isZero();
     Mockito.verifyNoInteractions(page);
@@ -83,7 +83,7 @@ class HourlyWeatherTest {
     Mockito.when(normals.estimate(Mockito.anyDouble(), Mockito.anyDouble(), Mockito.any()))
         .thenReturn(7);
     at("2026-10-12T10:00:00Z");
-    var fallback = weather.current(REQUEST).block();
+    final var fallback = weather.current(REQUEST).block();
     assertThat(fallback.source()).isEqualTo("NORMAL");
     assertThat(fallback.temperature()).isEqualTo(7);
     at("2026-10-12T10:00:29Z");
@@ -95,7 +95,7 @@ class HourlyWeatherTest {
   @Test
   void offlineAndCatalogDoNotRequestYandex() {
     at("2026-07-14T20:00:00Z");
-    var offline = new Dto.City("Дели", null, null, null, true);
+    final var offline = new Dto.City("Дели", null, null, null, true);
     Mockito.when(locations.locate(offline)).thenReturn(POINT);
     Mockito.when(locations.city("Дели")).thenReturn(POINT);
     assertThat(weather.current(offline).block()).isEqualTo(weather.normal("Дели"));

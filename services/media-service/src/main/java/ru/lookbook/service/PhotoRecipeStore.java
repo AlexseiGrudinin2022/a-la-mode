@@ -35,13 +35,13 @@ class PhotoRecipeStore {
   private final ObjectMapper json;
 
   /** Учитывает режим, размер и декодированные пиксели, исключая имя файла и метаданные. */
-  String fingerprint(BufferedImage image, Mode mode) {
-    var digest = digest();
-    int w = image.getWidth(), h = image.getHeight();
+  String fingerprint(final BufferedImage image, final Mode mode) {
+    final var digest = digest();
+    final int w = image.getWidth(), h = image.getHeight();
     digest.update(mode.name().getBytes(java.nio.charset.StandardCharsets.US_ASCII));
     digest.update(ByteBuffer.allocate(2 * Integer.BYTES).putInt(w).putInt(h).array());
-    int[] row = new int[w];
-    var buffer = ByteBuffer.allocate(w * Integer.BYTES);
+    final int[] row = new int[w];
+    final var buffer = ByteBuffer.allocate(w * Integer.BYTES);
     for (int y = 0; y < h; y++) {
       image.getRGB(0, y, w, 1, row, 0, w);
       buffer.asIntBuffer().put(row);
@@ -50,15 +50,15 @@ class PhotoRecipeStore {
     return HexFormat.of().formatHex(digest.digest());
   }
 
-  Mono<RecipeIndex> exact(long owner, String fingerprint) {
+  Mono<RecipeIndex> exact(final long owner, final String fingerprint) {
     return index.find(owner, fingerprint).singleOrEmpty();
   }
 
-  Mono<List<RecipeIndex>> templates(long owner) {
+  Mono<List<RecipeIndex>> templates(final long owner) {
     return index.find(owner, null).collectList();
   }
 
-  Mono<PhotoRecipe> load(long owner, RecipeIndex entry, Mode mode) {
+  Mono<PhotoRecipe> load(final long owner, final RecipeIndex entry, final Mode mode) {
     return files
         .read(owner, entry.getFile())
         .publishOn(Schedulers.boundedElastic())
@@ -66,13 +66,13 @@ class PhotoRecipeStore {
   }
 
   @lombok.SneakyThrows(IOException.class)
-  private PhotoRecipe unpack(byte[] bytes, RecipeIndex entry, Mode mode) {
+  private PhotoRecipe unpack(final byte[] bytes, final RecipeIndex entry, final Mode mode) {
     try (var input = new GZIPInputStream(new ByteArrayInputStream(bytes))) {
-      var plain = input.readNBytes(MAX_BYTES + 1);
+      final var plain = input.readNBytes(MAX_BYTES + 1);
       if (plain.length > MAX_BYTES) {
         throw new IOException("Превышен размер сценария");
       }
-      PhotoRecipe recipe =
+      final PhotoRecipe recipe =
           json.readerFor(PhotoRecipe.class)
               .with(
                   DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
@@ -86,7 +86,7 @@ class PhotoRecipeStore {
   }
 
   /** Замещает испорченные записи, ограничивает число сценариев владельца и очищает старые файлы. */
-  Mono<Void> save(long owner, PhotoRecipe recipe, String signature) {
+  Mono<Void> save(final long owner, final PhotoRecipe recipe, final String signature) {
     return Mono.fromCallable(() -> pack(recipe))
         .subscribeOn(Schedulers.boundedElastic())
         .flatMap(bytes -> files.write(owner, PREFIX, ".json.gz", "application/gzip", bytes))
@@ -99,8 +99,8 @@ class PhotoRecipeStore {
                     CAPACITY));
   }
 
-  private byte[] pack(PhotoRecipe recipe) throws IOException {
-    var buffer = new ByteArrayOutputStream();
+  private byte[] pack(final PhotoRecipe recipe) throws IOException {
+    final var buffer = new ByteArrayOutputStream();
     try (var gzip = new GZIPOutputStream(buffer)) {
       gzip.write(json.writeValueAsBytes(recipe));
     }
@@ -111,7 +111,7 @@ class PhotoRecipeStore {
   private static MessageDigest digest() {
     try {
       return MessageDigest.getInstance("SHA-256");
-    } catch (NoSuchAlgorithmException error) {
+    } catch (final NoSuchAlgorithmException error) {
       throw new IllegalStateException(error);
     }
   }

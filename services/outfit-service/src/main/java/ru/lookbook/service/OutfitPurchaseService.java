@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import ru.lookbook.dto.Catalog.Color;
 import ru.lookbook.dto.Catalog.Group;
 import ru.lookbook.dto.Catalog.Kind;
+import ru.lookbook.dto.Catalog.Style;
 import ru.lookbook.dto.Dto;
 import ru.lookbook.dto.Dto.EventRule;
 import ru.lookbook.dto.Dto.Item;
@@ -26,29 +27,38 @@ class OutfitPurchaseService {
   private final SeasonalStyleService climate;
 
   List<Dto.Product> suggest(
-      Dto.Settings rules, EventRule event, List<Item> items, List<Item> all, Conditions weather) {
-    var available =
+      final Dto.Settings rules,
+      final EventRule event,
+      final List<Item> items,
+      final List<Item> all,
+      final Conditions weather) {
+    final var available =
         all.stream().filter(i -> !event.weather() || climate.suitable(i, weather)).toList();
-    var offers =
+    final var offers =
         rules.offers().stream()
             .filter(Dto.Offer::enabled)
             .filter(
                 o ->
                     !event.weather()
                         || weather.season() == null
-                        || climate.suitableName(o.name(), weather)
-                            && shopping.withinRange(o, weather.temperature()))
+                        || climate.suitableName(o.name() + " " + o.keywords(), weather))
             .collect(Collectors.toMap(Dto.Offer::id, o -> o));
-    var candidates = new LinkedHashMap<String, String>();
+    final var candidates = new LinkedHashMap<String, String>();
     if (event.automatic()) {
       complete(candidates, offers.keySet(), event, items, weather);
     }
-    for (String id : event.products()) {
+    for (final String id : event.products()) {
       candidates.putIfAbsent(id, "Дополнение для события «" + event.name() + "».");
     }
     if (event.automatic() && !weather.cold() && event.optional().contains(Group.BAG)) {
       candidates.putIfAbsent("bag", "Для телефона, ключей и мелочей.");
     }
+    final var style =
+        items.stream()
+            .map(Item::style)
+            .filter(event.styles()::contains)
+            .findFirst()
+            .orElseGet(() -> event.styles().isEmpty() ? Style.CASUAL : event.styles().getFirst());
     return candidates.entrySet().stream()
         .filter(p -> offers.containsKey(p.getKey()))
         .filter(p -> !shopping.owned(p.getKey(), available))
@@ -56,18 +66,24 @@ class OutfitPurchaseService {
         .map(
             p ->
                 shopping.product(
-                    rules, p.getKey(), explain(offers.get(p.getKey()), items, p.getValue())))
+                    rules,
+                    p.getKey(),
+                    explain(offers.get(p.getKey()), items, p.getValue()),
+                    style,
+                    weather.season() == null ? null : weather.air()))
         .toList();
   }
 
-  /** Перечисляем только проверенные свойства исходной карточки и вещи выбранного комплекта. */
-  private String explain(Dto.Offer offer, List<Item> items, String reason) {
-    if (!shopping.hasDetails(offer)) {
+  /** Объяснение относится к желаемой вещи, а не к обещаниям продавца. */
+  private String explain(final Dto.Offer offer, final List<Item> items, final String reason) {
+    if (offer.keywords() == null || offer.keywords().isBlank()) {
       return reason;
     }
     return switch (offer.id()) {
       case "knit" ->
-          items.stream().anyMatch(i -> i.color() == Color.KHAKI && i.kind() == Kind.JACKET)
+          offer.keywords().contains("бежев")
+                  && items.stream()
+                      .anyMatch(i -> i.color() == Color.KHAKI && i.kind() == Kind.JACKET)
               ? "Бежевый сочетается с хаки. Свитер даст тёплый слой под курткой."
               : reason;
       case "greyKnit" ->
@@ -75,7 +91,9 @@ class OutfitPurchaseService {
               ? "Тёмно-серый свитер сочетается с синими и голубыми вещами."
               : reason;
       case "beanie" ->
-          items.stream().anyMatch(i -> i.kind().group == Group.SHOES && i.color() == Color.BLACK)
+          offer.keywords().contains("чёрн")
+                  && items.stream()
+                      .anyMatch(i -> i.kind().group == Group.SHOES && i.color() == Color.BLACK)
               ? "Согреет на прогулке и повторит цвет чёрной обуви."
               : reason;
       default -> reason;
@@ -84,20 +102,21 @@ class OutfitPurchaseService {
 
   /** Группы и допустимые аксессуары остаются под управлением конструктора событий. */
   private void complete(
-      Map<String, String> candidates,
-      Set<String> enabled,
-      EventRule event,
-      List<Item> items,
-      Conditions weather) {
-    var missing = EnumSet.noneOf(Group.class);
+      final Map<String, String> candidates,
+      final Set<String> enabled,
+      final EventRule event,
+      final List<Item> items,
+      final Conditions weather) {
+    final var missing = EnumSet.noneOf(Group.class);
     missing.addAll(event.required());
     missing.addAll(event.optional());
     items.forEach(item -> missing.remove(item.kind().group));
-    boolean separates =
+    final boolean separates =
         !event.required().contains(Group.DRESS)
             && items.stream().noneMatch(i -> i.kind() == Kind.DRESS);
     if (separates) {
-      boolean knit = items.stream().anyMatch(i -> i.kind() == Kind.KNIT || i.kind() == Kind.HOODIE);
+      final boolean knit =
+          items.stream().anyMatch(i -> i.kind() == Kind.KNIT || i.kind() == Kind.HOODIE);
       if (weather.cold() && !knit && includes(event, Group.UPPER)) {
         String key = OutfitHarmony.preferGrey(items, event.colors()) ? "greyKnit" : "knit";
         if (!enabled.contains(key)) {
@@ -117,8 +136,14 @@ class OutfitPurchaseService {
     }
     if (missing.contains(Group.OUTER)
         && (weather.layer(event.layer()) || event.required().contains(Group.OUTER))) {
-      String key =
-          weather.cold() ? (enabled.contains("puffer") ? "puffer" : "midseason") : "jacket";
+      final String key =
+          weather.cold()
+              ? (weather.temperature() != null
+                      && weather.temperature() >= 0
+                      && enabled.contains("midseason")
+                  ? "midseason"
+                  : "puffer")
+              : "jacket";
       candidates.put(key, "В комплекте нет подходящей верхней одежды.");
     }
     if (missing.contains(Group.SHOES)) {
@@ -135,7 +160,7 @@ class OutfitPurchaseService {
     }
   }
 
-  private static boolean includes(EventRule event, Group group) {
+  private static boolean includes(final EventRule event, final Group group) {
     return event.required().contains(group) || event.optional().contains(group);
   }
 }

@@ -15,7 +15,7 @@ public class SettingsContract implements ru.contract.outfit.api.OutfitApi {
   private final com.fasterxml.jackson.databind.ObjectMapper mapper;
 
   @Override
-  public Mono<Settings> settings(ServerWebExchange exchange) {
+  public Mono<Settings> settings(final ServerWebExchange exchange) {
     return settings.current().map(value -> mapper.convertValue(value, Settings.class));
   }
 }

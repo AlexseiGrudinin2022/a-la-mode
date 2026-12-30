@@ -16,11 +16,11 @@ public final class Dispatcher {
       new java.util.concurrent.atomic.AtomicLong();
 
   Dispatcher(
-      Journal journal,
-      Transport transport,
-      MeterRegistry metrics,
-      java.time.Duration timeout,
-      int concurrency) {
+      final Journal journal,
+      final Transport transport,
+      final MeterRegistry metrics,
+      final java.time.Duration timeout,
+      final int concurrency) {
     this.timeout = timeout;
     this.concurrency = concurrency;
     this.journal = journal;
@@ -42,7 +42,7 @@ public final class Dispatcher {
                 .then());
   }
 
-  private Mono<Void> deliver(Journal.Lease lease) {
+  private Mono<Void> deliver(final Journal.Lease lease) {
     return transport
         .send(lease.event())
         .timeout(timeout)

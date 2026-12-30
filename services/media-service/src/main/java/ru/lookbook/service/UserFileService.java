@@ -24,27 +24,33 @@ class UserFileService {
   private final String bucket;
 
   UserFileService(
-      FileRepository records,
-      ObjectRepository objects,
-      @org.springframework.beans.factory.annotation.Value("${storage.bucket}") String bucket) {
+      final FileRepository records,
+      final ObjectRepository objects,
+      @org.springframework.beans.factory.annotation.Value("${storage.bucket}")
+          final String bucket) {
     this.records = records;
     this.objects = objects;
     this.bucket = bucket;
   }
 
-  private static String hash(byte[] data) throws java.security.NoSuchAlgorithmException {
+  private static String hash(final byte[] data) throws java.security.NoSuchAlgorithmException {
     return java.util.HexFormat.of()
         .formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(data));
   }
 
-  Mono<StoredFile> write(long owner, String path, String suffix, String mime, byte[] bytes) {
-    var key = "users/" + owner + "/" + path + "/" + UUID.randomUUID() + suffix;
+  Mono<StoredFile> write(
+      final long owner,
+      final String path,
+      final String suffix,
+      final String mime,
+      final byte[] bytes) {
+    final var key = "users/" + owner + "/" + path + "/" + UUID.randomUUID() + suffix;
     return Mono.fromCallable(() -> new StoredFile(owner, bucket, key, hash(bytes), bytes.length))
         .subscribeOn(Schedulers.boundedElastic())
         .flatMap(f -> records.reserve(f).then(objects.put(bucket, key, bytes, mime)).thenReturn(f));
   }
 
-  Mono<byte[]> read(long owner, StoredFile f) {
+  Mono<byte[]> read(final long owner, final StoredFile f) {
     if (owner != f.ownerId()
         || !bucket.equals(f.bucket())
         || !f.objectKey().startsWith("users/" + owner + "/")

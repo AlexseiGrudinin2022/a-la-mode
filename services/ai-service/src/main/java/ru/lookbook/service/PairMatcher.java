@@ -14,13 +14,13 @@ class PairMatcher {
   private static final double MIN_OVERLAP_X = .25, MIN_OVERLAP_Y = .55;
 
   /** Для разных меток обуви требуем заметное перекрытие по обеим осям. */
-  boolean matches(Kind left, Region a, Kind right, Region b) {
-    boolean jewelry = left == Kind.JEWELRY && right == Kind.JEWELRY;
+  boolean matches(final Kind left, final Region a, final Kind right, final Region b) {
+    final boolean jewelry = left == Kind.JEWELRY && right == Kind.JEWELRY;
     if (!jewelry && (left.group != Group.SHOES || right.group != Group.SHOES)) {
       return false;
     }
-    int first = a.pixels().cardinality();
-    int second = b.pixels().cardinality();
+    final int first = a.pixels().cardinality();
+    final int second = b.pixels().cardinality();
     if (Math.min(first, second) <= Math.max(first, second) * MIN_AREA_RATIO) {
       return false;
     }

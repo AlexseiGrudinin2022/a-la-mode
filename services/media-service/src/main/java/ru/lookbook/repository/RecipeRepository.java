@@ -23,7 +23,7 @@ public class RecipeRepository {
       WHERE owner_id=:o AND version=:v AND
       """;
 
-  public Flux<RecipeIndex> find(long owner, String fingerprint) {
+  public Flux<RecipeIndex> find(final long owner, final String fingerprint) {
     var query =
         db.sql(QUERY + (fingerprint == null ? "silhouette IS NOT NULL" : "fingerprint=:f"))
             .bind("o", owner)
@@ -44,9 +44,10 @@ public class RecipeRepository {
         .all();
   }
 
-  public Mono<Void> save(long owner, RecipeIndex index, int capacity) {
-    var lock = db.sql("SELECT pg_advisory_xact_lock(:o)").bind("o", owner).map(row -> 1).one();
-    var trim =
+  public Mono<Void> save(final long owner, final RecipeIndex index, final int capacity) {
+    final var lock =
+        db.sql("SELECT pg_advisory_xact_lock(:o)").bind("o", owner).map(row -> 1).one();
+    final var trim =
         db.sql(
                 """
 DELETE FROM photo_recipes WHERE owner_id=:o AND (version<>:v OR fingerprint=:f OR id IN (
@@ -56,7 +57,7 @@ DELETE FROM photo_recipes WHERE owner_id=:o AND (version<>:v OR fingerprint=:f O
             .bind("v", PhotoRecipe.VERSION)
             .bind("f", index.getFingerprint())
             .bind("n", capacity - 1);
-    var add =
+    final var add =
         db.sql(
                 """
                 INSERT INTO photo_recipes(owner_id,version,fingerprint,object_key,silhouette,kind)

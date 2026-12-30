@@ -19,7 +19,8 @@ public final class MinioObjectRepository implements ObjectRepository {
   private final MinioAsyncClient client;
   private final Mono<Void> ready;
 
-  public MinioObjectRepository(String endpoint, String user, String password, String bucket) {
+  public MinioObjectRepository(
+      final String endpoint, final String user, final String password, final String bucket) {
     client = MinioAsyncClient.builder().endpoint(endpoint).credentials(user, password).build();
     ready =
         call(() -> client.bucketExists(BucketExistsArgs.builder().bucket(bucket).build()))
@@ -33,14 +34,15 @@ public final class MinioObjectRepository implements ObjectRepository {
             .cache(ignored -> Duration.ZERO, error -> Duration.ZERO, () -> BUCKET_TTL);
   }
 
-  private static <T> Mono<T> call(Callable<CompletableFuture<T>> task) {
+  private static <T> Mono<T> call(final Callable<CompletableFuture<T>> task) {
     return Mono.fromCallable(task)
         .subscribeOn(Schedulers.boundedElastic())
         .flatMap(Mono::fromFuture);
   }
 
   @Override
-  public Mono<Void> put(String bucket, String key, byte[] bytes, String mediaType) {
+  public Mono<Void> put(
+      final String bucket, final String key, final byte[] bytes, final String mediaType) {
     return ready.then(
         call(() ->
                 client.putObject(
@@ -54,7 +56,7 @@ public final class MinioObjectRepository implements ObjectRepository {
   }
 
   @Override
-  public Mono<byte[]> read(String bucket, String key, int limit) {
+  public Mono<byte[]> read(final String bucket, final String key, final int limit) {
     return ready
         .then(
             call(
@@ -69,7 +71,7 @@ public final class MinioObjectRepository implements ObjectRepository {
   }
 
   @Override
-  public Mono<Void> remove(String bucket, String key) {
+  public Mono<Void> remove(final String bucket, final String key) {
     return ready.then(
         call(() ->
                 client.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(key).build()))

@@ -17,7 +17,7 @@ final class Inference {
   static final String MODELS = "models/";
 
   /** Открывает сеанс с общим для всех моделей лимитом процессорных потоков. */
-  static OrtSession openSession(String model) throws OrtException {
+  static OrtSession openSession(final String model) throws OrtException {
     try (var options = new OrtSession.SessionOptions()) {
       options.setIntraOpNumThreads(THREADS);
       return OrtEnvironment.getEnvironment().createSession(model, options);
@@ -25,16 +25,21 @@ final class Inference {
   }
 
   /** Нормализует каналы, выполняет модель и возвращает её первый результат. */
-  static Object infer(OrtSession model, BufferedImage image, int size, float[] mean, float[] std)
+  static Object infer(
+      final OrtSession model,
+      final BufferedImage image,
+      final int size,
+      final float[] mean,
+      final float[] std)
       throws OrtException {
-    var env = OrtEnvironment.getEnvironment();
-    var small = ImageTensor.scale(image, size, size);
-    int n = size * size;
-    var pixels = small.getRGB(0, 0, size, size, null, 0, size);
-    var tensor = new float[3 * n];
+    final var env = OrtEnvironment.getEnvironment();
+    final var small = ImageTensor.scale(image, size, size);
+    final int n = size * size;
+    final var pixels = small.getRGB(0, 0, size, size, null, 0, size);
+    final var tensor = new float[3 * n];
     for (int c = 0; c < 3; c++) {
       for (int i = 0; i < n; i++) {
-        float v = ((pixels[i] >> (16 - 8 * c)) & 255) / 255f;
+        final float v = ((pixels[i] >> (16 - 8 * c)) & 255) / 255f;
         tensor[c * n + i] = (v - mean[c]) / std[c];
       }
     }

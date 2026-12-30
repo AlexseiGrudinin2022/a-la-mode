@@ -55,3 +55,7 @@ Thumbs.db
 *.keystore
 *.exe
 *.user
+
+# Downloaded and verified on Docker build
+/services/ai-service/models/rubert.onnx
+/services/ai-service/models/rubert-vocab.txt

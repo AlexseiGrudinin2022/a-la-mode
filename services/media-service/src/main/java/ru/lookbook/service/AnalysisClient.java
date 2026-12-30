@@ -24,8 +24,9 @@ class AnalysisClient implements AnalysisPort {
   private final Peer peer;
 
   @Override
-  public Mono<List<Step>> analyze(byte[] bytes, Mode mode, int width, int height) {
-    var form = new MultipartBodyBuilder();
+  public Mono<List<Step>> analyze(
+      final byte[] bytes, final Mode mode, final int width, final int height) {
+    final var form = new MultipartBodyBuilder();
     form.part("mode", mode.name());
     form.part("file", bytes).filename("input");
     return peer.post("ai-service", "/internal/v1/analyses", 0, form.build(), Analysis.class)

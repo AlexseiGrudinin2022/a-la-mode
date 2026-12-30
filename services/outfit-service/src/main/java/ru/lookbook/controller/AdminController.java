@@ -29,7 +29,7 @@ public class AdminController {
 
   /** Принимает новую редакцию общих настроек. */
   @PutMapping
-  public Mono<Model.Administration> change(@Valid @RequestBody Model.Settings request) {
+  public Mono<Model.Administration> change(@Valid @RequestBody final Model.Settings request) {
     return service.change(mapper.input(request)).map(mapper::model);
   }
 }

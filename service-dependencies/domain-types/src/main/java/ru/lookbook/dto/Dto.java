@@ -69,8 +69,9 @@ public final class Dto {
   /** Публичное представление без списка пользователей и внутренних правил. */
   public record EventOption(String id, String label, EventIcon icon, boolean weather) {}
 
-  /** Карточка предложения Ozon в общих настройках. */
-  public record Offer(String id, String name, String url, boolean enabled) {}
+  /** Критерии поиска без привязки к продавцу или артикулу. */
+  public record Offer(
+      String id, String name, String keywords, Integer budget, Double minRating, boolean enabled) {}
 
   /** Редакция общих справочников и правил приложения. */
   public record Settings(
@@ -130,7 +131,13 @@ public final class Dto {
       UUID draft,
       Presentation presentation,
       String categoryId) {
-    public Edit(String name, Kind kind, Color color, Style style, boolean favorite, UUID draft) {
+    public Edit(
+        final String name,
+        final Kind kind,
+        final Color color,
+        final Style style,
+        final boolean favorite,
+        final UUID draft) {
       this(name, kind, color, style, favorite, draft, null, null);
     }
   }
@@ -146,7 +153,19 @@ public final class Dto {
 
   /** Предложение покупки со ссылками и объяснением выбора. */
   public record Product(
-      String id, String name, String url, String search, String reason, String details) {}
+      String id, String name, String search, String reason, String details, Style style, Air air) {}
+
+  /** Проверенная выдача магазина на момент запроса. */
+  public record Listing(String name, String url, int price, Double rating) {}
+
+  /** Результат сравнения предложений с резервным поиском. */
+  public record Matches(
+      String marketplace,
+      String search,
+      String query,
+      boolean neural,
+      String checkedAt,
+      List<Listing> choices) {}
 
   /** Город или координаты устройства, смещение времени и признак работы без сети. */
   public record City(
@@ -177,7 +196,7 @@ public final class Dto {
   /** Мероприятие, погодные условия и номер запрошенного варианта. */
   public record Plan(
       String occasion, boolean demo, int variant, Season season, Integer temperature) {
-    public Plan(String occasion, boolean demo, int variant) {
+    public Plan(final String occasion, final boolean demo, final int variant) {
       this(occasion, demo, variant, null, null);
     }
   }
@@ -186,12 +205,12 @@ public final class Dto {
   public record Purchase(Long id, Product product, boolean bought) {}
 
   /** Изменение состояния товара в списке покупок. */
-  public record Order(String product, boolean demo, boolean bought) {}
+  public record Order(String product, boolean demo, boolean bought, Style style, Air air) {}
 
   /** Состав и условия образа для сохранения. */
   public record Save(
       String occasion, boolean demo, List<Long> items, Season season, Integer temperature) {
-    public Save(String occasion, boolean demo, List<Long> items) {
+    public Save(final String occasion, final boolean demo, final List<Long> items) {
       this(occasion, demo, items, null, null);
     }
   }

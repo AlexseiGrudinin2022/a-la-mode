@@ -34,17 +34,18 @@ class ImportService {
 
   private record Change(Garment garment, UUID draft, Integer sample) {}
 
-  Mono<List<Garment>> submit(long owner, List<Dto.Edit> edits, Garment existing, boolean demo) {
-    List<Change> changes = new java.util.ArrayList<>();
-    for (var edit : edits) {
+  Mono<List<Garment>> submit(
+      final long owner, final List<Dto.Edit> edits, final Garment existing, final boolean demo) {
+    final List<Change> changes = new java.util.ArrayList<>();
+    for (final var edit : edits) {
       changes.add(
           new Change(
               garment(owner, edit, existing, demo),
               edit.draft(),
               demo ? edits.size() - changes.size() : null));
     }
-    var id = existing == null ? null : existing.id();
-    var key =
+    final var id = existing == null ? null : existing.id();
+    final var key =
         demo
             ? "demo"
             : id
@@ -52,7 +53,7 @@ class ImportService {
                 + edits.stream()
                     .map(e -> String.valueOf(e.draft()))
                     .collect(java.util.stream.Collectors.joining(","));
-    var check =
+    final var check =
         id == null
             ? Mono.empty()
             : garments
@@ -70,8 +71,8 @@ class ImportService {
         .flatMap(this::resume);
   }
 
-  Garment garment(long owner, Dto.Edit edit, Garment old, boolean demo) {
-    var presentation =
+  Garment garment(final long owner, final Dto.Edit edit, final Garment old, final boolean demo) {
+    final var presentation =
         old != null && edit.presentation() == null && edit.kind() == old.kind()
             ? old.presentation()
             : edit.presentation();
@@ -89,16 +90,16 @@ class ImportService {
         edit.favorite());
   }
 
-  private Mono<List<Garment>> resume(Operation op) {
+  private Mono<List<Garment>> resume(final Operation op) {
     if (op.changes() == null) {
       return garments.result(op).collectList();
     }
-    var changes = List.of(json.read(op.changes(), Change[].class));
-    var files =
+    final var changes = List.of(json.read(op.changes(), Change[].class));
+    final var files =
         changes.stream()
             .map(c -> new Attachment().photo(c.garment.photoId()).draft(c.draft).sample(c.sample))
             .toList();
-    var request = new Reservation().operation(op.id()).files(files);
+    final var request = new Reservation().operation(op.id()).files(files);
     return peer.post(
             "media-service", "/internal/v1/reservations", op.owner(), request, Receipt.class)
         .filter(receipt -> op.id().equals(receipt.getOperation()))

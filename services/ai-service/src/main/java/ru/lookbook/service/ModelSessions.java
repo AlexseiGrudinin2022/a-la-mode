@@ -14,7 +14,7 @@ final class ModelSessions implements AutoCloseable {
   private final Map<String, OrtSession> sessions = new HashMap<>();
 
   /** Имя модели передаёт распознаватель из констант приложения. */
-  OrtSession get(String model) throws OrtException {
+  OrtSession get(final String model) throws OrtException {
     var session = sessions.get(model);
     if (session == null) {
       session = Inference.openSession(model);
@@ -27,10 +27,10 @@ final class ModelSessions implements AutoCloseable {
   /** Освобождает все сеансы даже при ошибке одного из них. */
   @Override
   public void close() {
-    for (var session : sessions.values()) {
+    for (final var session : sessions.values()) {
       try {
         session.close();
-      } catch (OrtException error) {
+      } catch (final OrtException error) {
         log.warn("Ошибка закрытия сеанса ONNX", error);
       }
     }

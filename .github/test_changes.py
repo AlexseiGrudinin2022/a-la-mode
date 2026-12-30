@@ -10,7 +10,7 @@ class Components(unittest.TestCase):
             self.assertEqual(len(select({path})["services"]), 8, path)
         self.assertEqual(select({"services/media-service/pom.xml"})["services"], ["media-service"])
         self.assertEqual(select({"service-dependencies/ai-api/src/main/resources/openapi.json"})["services"],
-                         ["ai-service", "media-service"])
+                         ["ai-service", "media-service", "shopping-service"])
         self.assertEqual(select({"service-dependencies/image-core/src/File.java"})["services"],
                          ["ai-service", "media-service"])
         self.assertEqual(len(select({"service-dependencies/security-starter/pom.xml"})["services"]), 8)

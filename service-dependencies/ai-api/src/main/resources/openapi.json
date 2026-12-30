@@ -47,6 +47,36 @@
           }
         }
       }
+    },
+    "/internal/v1/similarities": {
+      "post": {
+        "tags": [
+          "Similarity"
+        ],
+        "operationId": "similarities",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextBatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cosine similarity in input order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scores"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -109,6 +139,40 @@
           "matte": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "TextBatch": {
+        "type": "object",
+        "required": [
+          "texts"
+        ],
+        "properties": {
+          "texts": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 25,
+            "items": {
+              "type": "string",
+              "maxLength": 512
+            }
+          }
+        }
+      },
+      "Scores": {
+        "type": "object",
+        "required": [
+          "values"
+        ],
+        "properties": {
+          "values": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 25,
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
           }
         }
       }

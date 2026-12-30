@@ -1,7 +1,7 @@
+import { ProductLink } from './ProductLink'
 import { API_BASE, LIMITS } from './constants'
 import { useState } from 'react'
 import {
-  ArrowUpRight,
   Bookmark,
   Check,
   Plus,
@@ -64,24 +64,6 @@ function Composition({ look }: { look: Look }) {
   )
 }
 
-function ProductLink({ p }: { p: Product }) {
-  return (
-    <div className="productInfo">
-      <strong>{p.name}</strong>
-      {p.details && <span className="offerDetails">{p.details}</span>}
-      {p.reason && <p>{p.reason}</p>}
-      <div className="row links">
-        <a href={p.url} target="_blank" rel="noopener noreferrer">
-          На Ozon <ArrowUpRight size={15} />
-        </a>
-        <a href={p.search} target="_blank" rel="noopener noreferrer">
-          Найти аналоги
-        </a>
-      </div>
-    </div>
-  )
-}
-
 export function Purchases({
   purchases,
   order,
@@ -112,13 +94,13 @@ export function Purchases({
                 checked={row.bought}
                 onChange={() => order(row.product, !row.bought)}
               />
-              <ProductLink p={row.product} />
+              <ProductLink p={row.product} bought={row.bought} />
               <button className="icon danger" onClick={() => remove(row.id)} aria-label="Убрать из покупок">
                 <Trash2 />
               </button>
             </article>
           ))}
-          <p>Проверьте размер, цену и наличие в карточке товара на Ozon.</p>
+          <p>В списке сохраняется то, что вы ищете. Предложения обновляются при открытии. Проверьте размер, цену и наличие на Ozon.</p>
         </div>
       )}
     </section>

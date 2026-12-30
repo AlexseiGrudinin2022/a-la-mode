@@ -11,10 +11,10 @@ import org.junit.jupiter.api.Test;
 class ImageTensorTest {
   @Test
   void canvasPreservesPaddingAndCompositesTransparentPixelsOnWhite() {
-    var image = new BufferedImage(2, 1, BufferedImage.TYPE_INT_ARGB);
+    final var image = new BufferedImage(2, 1, BufferedImage.TYPE_INT_ARGB);
     image.setRGB(0, 0, Color.RED.getRGB());
 
-    var canvas = ImageTensor.canvas(image, 4, new Rectangle(1, 1, 2, 1), Color.GRAY);
+    final var canvas = ImageTensor.canvas(image, 4, new Rectangle(1, 1, 2, 1), Color.GRAY);
 
     assertThat(canvas.getRGB(0, 0)).isEqualTo(Color.GRAY.getRGB());
     assertThat(canvas.getRGB(1, 1)).isEqualTo(Color.RED.getRGB());

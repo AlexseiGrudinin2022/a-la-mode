@@ -2092,3 +2092,24 @@ input[type='checkbox'] {
     gap: 8px;
   }
 }
+
+.productInfo { min-width: 0; overflow-wrap: anywhere; }
+.marketChoices { display: grid; gap: 6px; margin: 10px 0; }
+.marketChoices a {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 14px;
+}
+.marketChoices a:hover, .marketChoices a:focus-visible { background: #fff3f8; border-color: #e783ae; }
+.marketChoices a:first-child { background: #fff3f8; }
+.marketChoices b { display: flex; align-items: center; gap: 10px; }
+.marketChoices svg { margin-left: auto; }
+.marketChoices small { color: #645e62; }
+@media (max-width: 560px) {
+  .suggestions .productInfo { flex-basis: 100%; }
+}

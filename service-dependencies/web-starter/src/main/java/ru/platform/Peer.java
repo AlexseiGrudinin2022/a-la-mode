@@ -21,22 +21,32 @@ public final class Peer {
   private final Duration requestTimeout;
 
   public WebClient.RequestBodySpec request(
-      String service, HttpMethod method, String path, long owner, String role) {
+      final String service,
+      final HttpMethod method,
+      final String path,
+      final long owner,
+      final String role) {
     return client
         .method(method)
         .uri(java.net.URI.create("http://" + service + ":" + port + path))
         .headers(h -> h.setBearerAuth(tokens.issue(service, owner, role)));
   }
 
-  public <T> Mono<T> get(String service, String path, long owner, Class<T> type) {
+  public <T> Mono<T> get(
+      final String service, final String path, final long owner, final Class<T> type) {
     return read(request(service, HttpMethod.GET, path, owner, "SERVICE"), type);
   }
 
-  public <T> Mono<T> post(String service, String path, long owner, Object input, Class<T> type) {
+  public <T> Mono<T> post(
+      final String service,
+      final String path,
+      final long owner,
+      final Object input,
+      final Class<T> type) {
     return read(request(service, HttpMethod.POST, path, owner, "SERVICE").bodyValue(input), type);
   }
 
-  public <T> Mono<T> read(WebClient.RequestHeadersSpec<?> request, Class<T> type) {
+  public <T> Mono<T> read(final WebClient.RequestHeadersSpec<?> request, final Class<T> type) {
     return request
         .retrieve()
         .bodyToMono(type)
@@ -44,7 +54,7 @@ public final class Peer {
         .onErrorMap(
             WebClientResponseException.class,
             e -> {
-              var problem =
+              final var problem =
                   e.getHeaders().getContentType() != null
                           && org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON
                               .isCompatibleWith(e.getHeaders().getContentType())

@@ -47,7 +47,7 @@ public class WardrobeController {
 
   /** Сохраняет настройки личных категорий. */
   @PutMapping("/categories")
-  public Mono<Folders> change(@Valid @RequestBody Folders input) {
+  public Mono<Folders> change(@Valid @RequestBody final Folders input) {
     return Identity.ownerId()
         .flatMap(o -> folders.change(o, mapper.input(input)))
         .map(mapper::model);
@@ -56,16 +56,16 @@ public class WardrobeController {
   /** Возвращает отфильтрованные карточки гардероба. */
   @GetMapping("/items")
   public Mono<Page> items(
-      @RequestParam boolean demo,
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "" + Limits.PAGE_SIZE) int size) {
+      @RequestParam final boolean demo,
+      @RequestParam(defaultValue = "0") final int page,
+      @RequestParam(defaultValue = "" + Limits.PAGE_SIZE) final int size) {
     return Identity.ownerId().flatMap(o -> wardrobe.page(o, demo, page, size)).map(mapper::model);
   }
 
   /** Сохраняет выбранные черновики одной операцией. */
   @PostMapping("/items/batch")
   @ResponseStatus(HttpStatus.CREATED)
-  public Mono<List<Item>> batch(@Valid @RequestBody Batch input) {
+  public Mono<List<Item>> batch(@Valid @RequestBody final Batch input) {
     return Identity.ownerId()
         .flatMap(o -> wardrobe.createBatch(o, input.items().stream().map(mapper::input).toList()))
         .map(list -> list.stream().map(mapper::model).toList());
@@ -74,7 +74,7 @@ public class WardrobeController {
   /** Создаёт карточку из проверенного черновика. */
   @PostMapping("/items")
   @ResponseStatus(HttpStatus.CREATED)
-  public Mono<Item> create(@Valid @RequestBody Edit input) {
+  public Mono<Item> create(@Valid @RequestBody final Edit input) {
     return Identity.ownerId()
         .flatMap(o -> wardrobe.create(o, mapper.input(input)))
         .map(mapper::model);
@@ -82,7 +82,7 @@ public class WardrobeController {
 
   /** Изменяет свойства и оформление вещи. */
   @PutMapping("/items/{id}")
-  public Mono<Item> update(@PathVariable long id, @Valid @RequestBody Edit input) {
+  public Mono<Item> update(@PathVariable final long id, @Valid @RequestBody final Edit input) {
     return Identity.ownerId()
         .flatMap(o -> wardrobe.update(o, id, mapper.input(input)))
         .map(mapper::model);
@@ -90,14 +90,14 @@ public class WardrobeController {
 
   /** Устанавливает отметку избранного. */
   @PutMapping("/items/{id}/favorite")
-  public Mono<Item> favorite(@PathVariable long id, @RequestParam boolean value) {
+  public Mono<Item> favorite(@PathVariable final long id, @RequestParam final boolean value) {
     return Identity.ownerId().flatMap(o -> wardrobe.favorite(o, id, value)).map(mapper::model);
   }
 
   /** Удаляет вещь и связанные с ней данные. */
   @DeleteMapping("/items/{id}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public Mono<Void> delete(@PathVariable long id) {
+  public Mono<Void> delete(@PathVariable final long id) {
     return Identity.ownerId().flatMap(o -> wardrobe.delete(o, id));
   }
 }

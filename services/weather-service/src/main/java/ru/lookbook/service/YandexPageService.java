@@ -24,8 +24,8 @@ class YandexPageService {
   private static final Pattern DEGREES = Pattern.compile("([+\\-−]?\\d{1,2})\\s*°(?:C)?");
 
   /** Запрашивает страницу для координат с ограничением времени и размера. */
-  Mono<Integer> read(double latitude, double longitude) {
-    var uri =
+  Mono<Integer> read(final double latitude, final double longitude) {
+    final var uri =
         UriComponentsBuilder.fromUri(settings.getPageUrl())
             .queryParam("lat", latitude)
             .queryParam("lon", longitude)
@@ -45,10 +45,10 @@ class YandexPageService {
   }
 
   /** Разбирает только текущую температуру и отклоняет страницу без показания. */
-  static int parse(Document page) throws IOException {
-    var fact = page.selectFirst(CURRENT_TEMPERATURE);
+  static int parse(final Document page) throws IOException {
+    final var fact = page.selectFirst(CURRENT_TEMPERATURE);
     if (fact != null) {
-      var match = DEGREES.matcher(fact.text().strip());
+      final var match = DEGREES.matcher(fact.text().strip());
       if (match.matches()) {
         return Integer.parseInt(match.group(1).replace('−', '-'));
       }

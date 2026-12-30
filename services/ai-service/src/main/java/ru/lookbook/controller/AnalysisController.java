@@ -18,7 +18,8 @@ public class AnalysisController implements AiApi {
   private final AnalysisQueue queue;
 
   @Override
-  public Mono<Analysis> analyse(Flux<Part> file, String mode, ServerWebExchange exchange) {
+  public Mono<Analysis> analyse(
+      final Flux<Part> file, final String mode, final ServerWebExchange exchange) {
     return file.single().flatMap(Uploads::bytes).flatMap(bytes -> queue.run(bytes, mode));
   }
 }

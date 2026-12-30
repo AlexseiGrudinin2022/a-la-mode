@@ -20,7 +20,7 @@ public class DraftService {
     this(java.time.Clock.systemUTC());
   }
 
-  DraftService(java.time.Clock clock) {
+  DraftService(final java.time.Clock clock) {
     this.clock = clock;
   }
 
@@ -30,7 +30,7 @@ public class DraftService {
   private final SequencedMap<UUID, Draft> drafts = new LinkedHashMap<>();
 
   /** Кладёт снимок в конец очереди и при необходимости освобождает старейшее место. */
-  synchronized void put(long owner, UUID id, byte[] data) {
+  synchronized void put(final long owner, final UUID id, final byte[] data) {
 
     purge();
     if (drafts.size() >= CAPACITY && !drafts.containsKey(id)) {
@@ -47,9 +47,9 @@ public class DraftService {
    * @throws ResponseStatusException если снимок просрочен, удалён или принадлежит другому
    *     пользователю.
    */
-  public synchronized byte[] draft(long owner, UUID id) {
+  public synchronized byte[] draft(final long owner, final UUID id) {
     purge();
-    var draft = drafts.get(id);
+    final var draft = drafts.get(id);
     if (draft == null || draft.owner() != owner) {
       throw new ResponseStatusException(HttpStatus.GONE, "Загрузите фотографию заново.");
     }
@@ -58,7 +58,7 @@ public class DraftService {
 
   /** Удаляет записи с истёкшим сроком хранения. */
   private void purge() {
-    var now = clock.instant();
+    final var now = clock.instant();
     drafts.values().removeIf(d -> !d.expires.isAfter(now));
   }
 }

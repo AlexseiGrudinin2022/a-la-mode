@@ -63,7 +63,7 @@ public class CollageService {
   private record Box(int x, int y, int width, int height) {}
 
   /** Проверяет состав образа и рисует вещи в порядке наложения. */
-  public Mono<Dto.Image> render(long owner, List<Long> ids) {
+  public Mono<Dto.Image> render(final long owner, final List<Long> ids) {
     if (ids.isEmpty() || ids.size() > Limits.LOOK_ITEMS) {
       throw invalid();
     }
@@ -83,22 +83,22 @@ public class CollageService {
             });
   }
 
-  private Dto.Image draw(List<Dto.Item> items, byte[][] images) throws IOException {
-    var byGroup = new EnumMap<Group, Dto.Item>(Group.class);
-    for (var item : items) {
+  private Dto.Image draw(final List<Dto.Item> items, final byte[][] images) throws IOException {
+    final var byGroup = new EnumMap<Group, Dto.Item>(Group.class);
+    for (final var item : items) {
       if (byGroup.put(item.kind().group, item) != null) {
         throw invalid();
       }
     }
-    var slots = layout(byGroup.keySet());
-    var result = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
-    Graphics2D g = result.createGraphics();
+    final var slots = layout(byGroup.keySet());
+    final var result = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
+    final Graphics2D g = result.createGraphics();
     try {
       g.setColor(java.awt.Color.WHITE);
       g.fillRect(0, 0, WIDTH, HEIGHT);
       g.setRenderingHint(
           RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-      for (var group :
+      for (final var group :
           List.of(
               Group.OUTER,
               Group.LOWER,
@@ -110,34 +110,34 @@ public class CollageService {
         if (!byGroup.containsKey(group)) {
           continue;
         }
-        var item = byGroup.get(group);
-        var data = images[items.indexOf(item)];
-        var image = trim(ImageIO.read(new ByteArrayInputStream(data)));
-        Box box = slots.get(group);
-        double scale =
+        final var item = byGroup.get(group);
+        final var data = images[items.indexOf(item)];
+        final var image = trim(ImageIO.read(new ByteArrayInputStream(data)));
+        final Box box = slots.get(group);
+        final double scale =
             Math.min(
                 (double) box.width / image.getWidth(), (double) box.height / image.getHeight());
-        int w = (int) Math.round(scale * image.getWidth()),
+        final int w = (int) Math.round(scale * image.getWidth()),
             h = (int) Math.round(scale * image.getHeight());
-        int x = box.x + (box.width - w) / 2, y = box.y + (box.height - h) / 2;
+        final int x = box.x + (box.width - w) / 2, y = box.y + (box.height - h) / 2;
         g.drawImage(image, x, y, w, h, null);
       }
     } finally {
       g.dispose();
     }
-    var output = new ByteArrayOutputStream();
+    final var output = new ByteArrayOutputStream();
     ImageIO.write(result, "png", output);
     return new Dto.Image(output.toByteArray(), "image/png");
   }
 
   /** Размещает основные вещи и аксессуары с учётом свободного места. */
-  private Map<Group, Box> layout(Set<Group> groups) {
-    Map<Group, Box> slots = new EnumMap<>(Group.class);
+  private Map<Group, Box> layout(final Set<Group> groups) {
+    final Map<Group, Box> slots = new EnumMap<>(Group.class);
     if (groups.size() == 1) {
       slots.put(groups.iterator().next(), SINGLE);
     } else if (groups.size() == 2
         && !(groups.contains(Group.LOWER) && groups.contains(Group.UPPER))) {
-      var order =
+      final var order =
           List.of(
                   Group.DRESS,
                   Group.OUTER,
@@ -153,11 +153,11 @@ public class CollageService {
       slots.put(order.getLast(), PAIR_DETAIL);
     } else {
       // Основные вещи размещаем справа, аксессуары под верхней одеждой слева.
-      boolean dress = groups.contains(Group.DRESS),
+      final boolean dress = groups.contains(Group.DRESS),
           outer = groups.contains(Group.OUTER),
           top = groups.contains(Group.UPPER);
-      boolean lower = groups.contains(Group.LOWER);
-      boolean left =
+      final boolean lower = groups.contains(Group.LOWER);
+      final boolean left =
           outer
               || groups.contains(Group.ACCESSORY)
               || groups.contains(Group.BAG)
@@ -174,21 +174,21 @@ public class CollageService {
       if (outer) {
         slots.put(Group.OUTER, OUTER_LEFT);
       }
-      List<Group> extras =
+      final List<Group> extras =
           List.of(Group.BAG, Group.ACCESSORY, Group.SHOES).stream()
               .filter(groups::contains)
               .toList();
       int y = outer ? BELOW_OUTER : EXTRAS_TOP;
-      int base = outer ? 0 : EXTRA_WIDTH;
-      int total = extras.stream().mapToInt(g -> EXTRAS.get(g).height()).sum();
-      double unit = Math.min(MAX_SCALE, (BASELINE - y) / Math.max(1, total));
+      final int base = outer ? 0 : EXTRA_WIDTH;
+      final int total = extras.stream().mapToInt(g -> EXTRAS.get(g).height()).sum();
+      final double unit = Math.min(MAX_SCALE, (BASELINE - y) / Math.max(1, total));
       if (!outer && !lower && !dress) {
         y = BELOW_TOP;
       }
-      for (var group : extras) {
-        int height = (int) Math.round(unit * EXTRAS.get(group).height());
-        int width = EXTRAS.get(group).width();
-        int x = EXTRAS.get(group).x();
+      for (final var group : extras) {
+        final int height = (int) Math.round(unit * EXTRAS.get(group).height());
+        final int width = EXTRAS.get(group).width();
+        final int x = EXTRAS.get(group).x();
         if (!lower && !dress && group == Group.SHOES) {
           slots.put(group, SHOES_RIGHT);
         } else {
@@ -201,23 +201,23 @@ public class CollageService {
   }
 
   /** Убирает только связанный с краем фон, сохраняя светлые участки ткани. */
-  private static BufferedImage trim(BufferedImage input) {
-    int w = input.getWidth(), h = input.getHeight();
-    var rgb = input.getRGB(0, 0, w, h, null, 0, w);
-    int[] queue = new int[rgb.length];
+  private static BufferedImage trim(final BufferedImage input) {
+    final int w = input.getWidth(), h = input.getHeight();
+    final var rgb = input.getRGB(0, 0, w, h, null, 0, w);
+    final int[] queue = new int[rgb.length];
     int end = 0;
     for (int p = 0; p < rgb.length; p++) {
-      boolean border = p < w || p >= rgb.length - w || p % w == 0 || p % w == w - 1;
+      final boolean border = p < w || p >= rgb.length - w || p % w == 0 || p % w == w - 1;
       if (border && isPaper(rgb[p])) {
         queue[end++] = p;
         rgb[p] = 0;
       }
     }
-    int[] offsets = {1, -1, w, -w};
+    final int[] offsets = {1, -1, w, -w};
     for (int i = 0; i < end; i++) {
-      int p = queue[i];
-      for (int offset : offsets) {
-        int q = p + offset;
+      final int p = queue[i];
+      for (final int offset : offsets) {
+        final int q = p + offset;
         if (q < 0 || q >= rgb.length || !isPaper(rgb[q])) {
           continue;
         }
@@ -237,13 +237,13 @@ public class CollageService {
     if (l >= r || t >= b) {
       return input;
     }
-    var cut = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+    final var cut = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
     cut.setRGB(0, 0, w, h, rgb, 0, w);
     return cut.getSubimage(l, t, r - l + 1, b - t + 1);
   }
 
   /** Проверяет принадлежность пикселя к нейтральному фону. */
-  private static boolean isPaper(int rgb) {
+  private static boolean isPaper(final int rgb) {
     return (rgb & 255) > 246 && ((rgb >> 8) & 255) > 246 && ((rgb >> 16) & 255) > 246;
   }
 

@@ -16,12 +16,13 @@ public class SessionService {
   private static final String AUTH = "auth-service", PATH = "/internal/v1/accounts/";
   private final Peer peer;
 
-  public Mono<Dto.Account> current(WebSession session) {
-    Long id = session.getAttribute(ACCOUNT);
+  public Mono<Dto.Account> current(final WebSession session) {
+    final Long id = session.getAttribute(ACCOUNT);
     return id == null ? Mono.empty() : peer.get(AUTH, PATH + id, id, Dto.Account.class);
   }
 
-  public Mono<Dto.Account> enter(WebSession session, Dto.Credentials input, boolean signup) {
+  public Mono<Dto.Account> enter(
+      final WebSession session, final Dto.Credentials input, final boolean signup) {
     return peer.post(AUTH, PATH + (signup ? "register" : "login"), 0, input, Dto.Account.class)
         .flatMap(
             a ->
@@ -35,8 +36,8 @@ public class SessionService {
                             })));
   }
 
-  public Mono<Dto.Session> state(String csrf, java.security.Principal principal) {
-    var account =
+  public Mono<Dto.Session> state(final String csrf, final java.security.Principal principal) {
+    final var account =
         principal instanceof Authentication auth ? (Dto.Account) auth.getPrincipal() : null;
     return peer.get("outfit-service", "/internal/v1/settings", 0, Dto.Settings.class)
         .map(Dto.Settings::registration)

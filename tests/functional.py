@@ -93,8 +93,15 @@ def compare():
     plan["demo"] = False
     missing = user.call("suggestions", "POST", plan)
     assert not missing["items"] and missing["suggestions"]
-    order = {"product": missing["suggestions"][0]["id"], "demo": False, "bought": False}
+    need = missing["suggestions"][0]
+    assert "url" not in need and need["search"].startswith("https://www.ozon.ru/search/")
+    assert all("url" not in rule and "keywords" in rule for rule in settings["offers"])
+    user.call("purchases/matches?product=unknown", status=400)
+    user.call("purchases/matches?product=knit&store=unconfigured", status=400)
+    order = {"product": need["id"], "demo": False, "bought": False,
+             "style": need["style"], "air": need["air"]}
     purchase = user.call("purchases", "PUT", order)
+    assert purchase["product"]["style"] == need["style"] and purchase["product"]["air"] == need["air"]
     assert user.call("purchases", "PUT", dict(order, bought=True))["bought"]
     assert other.call("purchases?demo=false") == []
     user.call("purchases/" + str(purchase["id"]), "DELETE")

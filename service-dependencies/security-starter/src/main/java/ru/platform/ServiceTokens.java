@@ -22,15 +22,15 @@ public final class ServiceTokens {
   private final NimbusJwtEncoder encoder;
   private final SecretKeySpec key;
 
-  public ServiceTokens(String app, String secret) {
+  public ServiceTokens(final String app, final String secret) {
     this.app = app;
     key = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
     encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
   }
 
-  public String issue(String target, long owner, String role) {
-    var time = Instant.now();
-    var claims =
+  public String issue(final String target, final long owner, final String role) {
+    final var time = Instant.now();
+    final var claims =
         JwtClaimsSet.builder()
             .issuer(app)
             .audience(List.of(target))
@@ -45,7 +45,7 @@ public final class ServiceTokens {
   }
 
   NimbusReactiveJwtDecoder decoder() {
-    var decoder = NimbusReactiveJwtDecoder.withSecretKey(key).build();
+    final var decoder = NimbusReactiveJwtDecoder.withSecretKey(key).build();
     decoder.setJwtValidator(
         new DelegatingOAuth2TokenValidator<>(
             JwtValidators.createDefault(),

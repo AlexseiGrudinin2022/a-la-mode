@@ -27,24 +27,25 @@ public class FolderService {
   private final Json json;
   private final TransactionalOperator tx;
 
-  Mono<Settings> settings(long owner) {
+  Mono<Settings> settings(final long owner) {
     return peer.get("outfit-service", "/internal/v1/settings", owner, Settings.class);
   }
 
-  private Folders read(Settings rules, FolderState state) {
-    boolean inherited = state.categories() == null;
+  private Folders read(final Settings rules, final FolderState state) {
+    final boolean inherited = state.categories() == null;
     return new Folders(
         state.revision() + "-" + (inherited ? rules.revision().toString() : "personal"),
         inherited,
         inherited ? rules.categories() : List.of(json.read(state.categories(), Category[].class)));
   }
 
-  Mono<Folders> current(long owner, Settings rules) {
+  Mono<Folders> current(final long owner, final Settings rules) {
     return folders.current(owner).map(f -> read(rules, f));
   }
 
-  Mono<Void> check(long owner, List<Dto.Edit> edits) {
-    var ids = edits.stream().map(Dto.Edit::categoryId).filter(java.util.Objects::nonNull).toList();
+  Mono<Void> check(final long owner, final List<Dto.Edit> edits) {
+    final var ids =
+        edits.stream().map(Dto.Edit::categoryId).filter(java.util.Objects::nonNull).toList();
     if (ids.isEmpty()) {
       return Mono.empty();
     }
@@ -60,7 +61,7 @@ public class FolderService {
         HttpStatus.CONFLICT, "Категории изменились. Обновите страницу.");
   }
 
-  public Mono<Folders> change(long owner, Folders edit) {
+  public Mono<Folders> change(final long owner, final Folders edit) {
     return settings(owner)
         .flatMap(
             rules ->
@@ -68,16 +69,16 @@ public class FolderService {
                     .current(owner)
                     .flatMap(
                         state -> {
-                          var old = read(rules, state);
+                          final var old = read(rules, state);
                           if (!edit.version().equals(old.version())) {
                             throw conflict();
                           }
-                          var next =
+                          final var next =
                               edit.inherited()
                                   ? rules.categories()
                                   : SettingsValidationService.categories(
                                       edit.categories(), old.categories());
-                          var removed =
+                          final var removed =
                               old.categories().stream()
                                   .map(Category::id)
                                   .filter(id -> next.stream().noneMatch(c -> id.equals(c.id())))

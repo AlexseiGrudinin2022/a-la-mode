@@ -26,7 +26,7 @@ class LocationService {
   private static final double PRECISION = 100.0;
 
   /** Округляет координату до сотых долей градуса для погодного запроса. */
-  static double round(double coordinate) {
+  static double round(final double coordinate) {
     return Math.round(coordinate * PRECISION) / PRECISION;
   }
 
@@ -42,20 +42,20 @@ class LocationService {
                 new GZIPInputStream(new ClassPathResource(CITIES_RESOURCE).getInputStream()),
                 StandardCharsets.UTF_8))) {
       for (String line; (line = in.readLine()) != null; ) {
-        String[] parts = line.split("\\t");
-        String[] names = parts[0].split("\\|");
+        final String[] parts = line.split("\\t");
+        final String[] names = parts[0].split("\\|");
         ZoneId zone;
         try {
           zone = ZoneId.of(parts[3]);
-        } catch (DateTimeException e) {
+        } catch (final DateTimeException e) {
           zone = ZoneOffset.UTC;
         }
-        double lat = Double.parseDouble(parts[1]), lon = Double.parseDouble(parts[2]);
-        for (String name : names) {
+        final double lat = Double.parseDouble(parts[1]), lon = Double.parseDouble(parts[2]);
+        for (final String name : names) {
           if (name.isBlank()) {
             continue;
           }
-          String label = name;
+          final String label = name;
           cities.putIfAbsent(key(name), new Point(lat, lon, label + ", " + parts[4], zone));
         }
       }
@@ -63,13 +63,13 @@ class LocationService {
   }
 
   /** Приводит название города к ключу справочника. */
-  private String key(String s) {
+  private String key(final String s) {
     return s.strip().toLowerCase(Locale.ROOT).replace('ё', 'е');
   }
 
   /** Находит координаты и часовой пояс города. */
-  Point city(String name) {
-    var p = cities.get(key(name));
+  Point city(final String name) {
+    final var p = cities.get(key(name));
     if (p == null) {
       throw new ResponseStatusException(
           HttpStatus.NOT_FOUND,
@@ -79,7 +79,7 @@ class LocationService {
   }
 
   /** Разрешает входные данные браузера в точку наблюдения. */
-  Point locate(Dto.City request) {
+  Point locate(final Dto.City request) {
     if (request.latitude() == null
         && request.longitude() == null
         && request.city() != null
@@ -93,7 +93,7 @@ class LocationService {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "Укажите город или разрешите определение геопозиции.");
     }
-    ZoneId zone =
+    final ZoneId zone =
         request.offset() == null
             ? ZoneOffset.UTC
             : ZoneOffset.ofTotalSeconds(

@@ -9,7 +9,7 @@ import ru.lookbook.dto.Catalog.Presentation;
 @lombok.experimental.UtilityClass
 class PresentationPolicy {
   /** Выбирает совместимый силуэт по виду вещи и настройке отображения. */
-  static Presentation choice(Kind kind, Presentation selected, boolean demo) {
+  static Presentation choice(final Kind kind, final Presentation selected, final boolean demo) {
     if (demo) {
       return Presentation.PHOTO;
     }
@@ -19,7 +19,7 @@ class PresentationPolicy {
     if (selected == Presentation.PHOTO) {
       return Presentation.PHOTO;
     }
-    boolean allowed =
+    final boolean allowed =
         switch (kind) {
           case HOODIE ->
               selected == Presentation.AUTO

@@ -31,7 +31,15 @@ export type Edit = {
 export type Item = Edit & { id: number; demo: boolean; photoId: string }
 export type Projection = { x: number; y: number; width: number; height: number }
 export type Preview = { projection?: Projection; draft: string; image: string; kind: string; color: string }
-export type Product = { id: string; name: string; url: string; search: string; reason: string; details: string }
+export type Product = { id: string; name: string; search: string; reason: string; details: string; style: string | null; air: string | null }
+export type Matches = {
+  marketplace: string
+  search: string
+  query: string
+  neural: boolean
+  checkedAt: string | null
+  choices: { name: string; url: string; price: number; rating: number | null }[]
+}
 export type Season = 'WINTER' | 'SPRING' | 'SUMMER' | 'AUTUMN'
 export type Weather = {
   refreshInSeconds: number
@@ -108,8 +116,8 @@ export function createPurchaseWriter() {
     return result
   }
   return {
-    save: (product: Product['id'], demo: boolean, bought: boolean) =>
-      enqueue(() => api<void>('purchases', 'PUT', { product, demo, bought })),
+    save: (product: Product['id'], demo: boolean, bought: boolean, style?: string | null, air?: string | null) =>
+      enqueue(() => api<void>('purchases', 'PUT', { product, demo, bought, style, air })),
     remove: (id: number) => enqueue(() => api<void>('purchases/' + id, 'DELETE')),
   }
 }

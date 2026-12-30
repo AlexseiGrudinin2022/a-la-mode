@@ -17,7 +17,7 @@ export type EventRule = {
   products: string[]
   users: number[]
 }
-export type Offer = { id: string; name: string; url: string; enabled: boolean }
+export type Offer = { id: string; name: string; keywords: string; budget: number | null; minRating: number | null; enabled: boolean }
 
 export function newEvent(groups: string[]): EventRule {
   return {

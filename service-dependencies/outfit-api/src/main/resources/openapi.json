@@ -172,11 +172,18 @@
           "name": {
             "type": "string"
           },
-          "url": {
-            "type": "string"
-          },
           "enabled": {
             "type": "boolean"
+          },
+          "keywords": {
+            "type": "string"
+          },
+          "budget": {
+            "type": "integer"
+          },
+          "minRating": {
+            "type": "number",
+            "format": "double"
           }
         }
       },

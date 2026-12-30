@@ -20,14 +20,14 @@ public class InventoryController implements ru.contract.wardrobe.api.WardrobeApi
   private final com.fasterxml.jackson.databind.ObjectMapper json;
 
   @Override
-  public Mono<Page> wardrobe(Boolean demo, ServerWebExchange exchange) {
+  public Mono<Page> wardrobe(final Boolean demo, final ServerWebExchange exchange) {
     return Identity.ownerId()
         .flatMap(o -> service.list(o, demo, 0, 0))
         .map(p -> json.convertValue(p, Page.class));
   }
 
   @PostMapping("/internal/v1/selected")
-  public Mono<List<Dto.Item>> selected(@RequestBody List<Long> items) {
+  public Mono<List<Dto.Item>> selected(@RequestBody final List<Long> items) {
     return Identity.ownerId().flatMap(o -> service.selected(o, items));
   }
 }

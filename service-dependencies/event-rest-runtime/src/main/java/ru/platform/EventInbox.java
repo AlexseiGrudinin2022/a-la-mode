@@ -18,7 +18,7 @@ public class EventInbox {
   private final String app;
 
   @PostMapping("/internal/v1/events")
-  public Mono<Void> receive(@RequestBody Event e) {
+  public Mono<Void> receive(@RequestBody final Event e) {
     if (!e.validFor(app)) {
       return Mono.error(new ResponseStatusException(HttpStatus.CONFLICT));
     }

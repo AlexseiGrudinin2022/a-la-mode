@@ -22,11 +22,11 @@ public class WebConfiguration {
   @Bean
   @ConditionalOnMissingBean
   Peer peer(
-      WebClient.Builder builder,
-      ServiceTokens tokens,
-      PeerSettings settings,
-      @Value("${server.port:8080}") int port) {
-    var http =
+      final WebClient.Builder builder,
+      final ServiceTokens tokens,
+      final PeerSettings settings,
+      @Value("${server.port:8080}") final int port) {
+    final var http =
         HttpClient.create()
             // Docker может сразу отдать освободившийся IP другому контейнеру.
             .resolver(
@@ -52,7 +52,7 @@ public class WebConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  Json json(com.fasterxml.jackson.databind.ObjectMapper mapper) {
+  Json json(final com.fasterxml.jackson.databind.ObjectMapper mapper) {
     return new Json(mapper);
   }
 }

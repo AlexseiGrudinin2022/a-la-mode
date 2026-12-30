@@ -18,10 +18,10 @@ public class StorageConfiguration {
   @Bean
   @ConditionalOnMissingBean
   ObjectRepository objects(
-      @Value("${storage.endpoint}") String endpoint,
-      @Value("${storage.user}") String user,
-      @Value("${storage.password}") String password,
-      @Value("${storage.bucket}") String bucket) {
+      @Value("${storage.endpoint}") final String endpoint,
+      @Value("${storage.user}") final String user,
+      @Value("${storage.password}") final String password,
+      @Value("${storage.bucket}") final String bucket) {
     return new MinioObjectRepository(endpoint, user, password, bucket);
   }
 }

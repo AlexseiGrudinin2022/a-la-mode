@@ -18,7 +18,7 @@ public class SettingsRepository {
         .one();
   }
 
-  public Mono<Boolean> update(long revision, String payload) {
+  public Mono<Boolean> update(final long revision, final String payload) {
     return db.sql("UPDATE settings SET revision=revision+1,payload=:p WHERE id=1 AND revision=:r")
         .bind("r", revision)
         .bind("p", payload)

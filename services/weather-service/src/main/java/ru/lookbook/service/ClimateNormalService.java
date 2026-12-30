@@ -31,8 +31,8 @@ class ClimateNormalService {
 
   // В данных WorldClim нет значений над водой. У берега ищем ближайшую сушу.
   /** Находит ближайшую ячейку суши, переходя через границу долгот при необходимости. */
-  private int index(double lat, double lon) {
-    int row = Math.clamp((int) ((90 - lat) * CELLS_PER_DEGREE), 0, HEIGHT - 1),
+  private int index(final double lat, final double lon) {
+    final int row = Math.clamp((int) ((90 - lat) * CELLS_PER_DEGREE), 0, HEIGHT - 1),
         col = Math.clamp((int) ((180 + lon) * CELLS_PER_DEGREE), 0, WIDTH - 1);
     for (int radius = 0; radius <= WIDTH / 2; radius++) {
       for (int y = Math.max(0, row - radius); y <= Math.min(HEIGHT - 1, row + radius); y++) {
@@ -41,7 +41,7 @@ class ClimateNormalService {
             x = col + radius - 1;
             continue;
           }
-          int id = y * WIDTH + Math.floorMod(x, WIDTH);
+          final int id = y * WIDTH + Math.floorMod(x, WIDTH);
           if (grid[id] != Byte.MIN_VALUE) {
             return id;
           }
@@ -59,19 +59,19 @@ class ClimateNormalService {
    * @param day местная дата в точке наблюдения
    * @return температура по многолетним месячным значениям.
    */
-  int estimate(double lat, double lon, LocalDate day) {
-    int id = index(lat, lon);
+  int estimate(final double lat, final double lon, final LocalDate day) {
+    final int id = index(lat, lon);
     return interpolate(day, m -> grid[(m - 1) * ONE_MONTH + id]);
   }
 
   /** Интерполирует значения между серединами месяцев с учётом длины месяца. */
-  static int interpolate(LocalDate day, IntUnaryOperator monthly) {
+  static int interpolate(final LocalDate day, final IntUnaryOperator monthly) {
     var mid = day.withDayOfMonth(REFERENCE_DAY);
     if (day.isBefore(mid)) {
       mid = mid.minusMonths(1);
     }
-    var next = mid.plusMonths(1);
-    double portion =
+    final var next = mid.plusMonths(1);
+    final double portion =
         ChronoUnit.DAYS.between(mid, day) / (double) ChronoUnit.DAYS.between(mid, next);
     return (int)
         Math.round(

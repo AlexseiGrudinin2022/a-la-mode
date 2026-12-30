@@ -20,7 +20,7 @@ import ru.lookbook.entity.Operation;
 public class GarmentRepository {
   private final DatabaseClient db;
 
-  private Garment map(io.r2dbc.spi.Readable r) {
+  private Garment map(final io.r2dbc.spi.Readable r) {
     return new Garment(
         r.get("id", Long.class),
         r.get("owner_id", Long.class),
@@ -35,7 +35,7 @@ public class GarmentRepository {
         r.get("favorite", Boolean.class));
   }
 
-  public Mono<Long> count(long owner, boolean demo) {
+  public Mono<Long> count(final long owner, final boolean demo) {
     return db.sql("SELECT count(*) FROM garments WHERE owner_id=:o AND demo=:d")
         .bind("o", owner)
         .bind("d", demo)
@@ -43,7 +43,8 @@ public class GarmentRepository {
         .one();
   }
 
-  public Flux<Garment> list(long owner, boolean demo, int size, long offset) {
+  public Flux<Garment> list(
+      final long owner, final boolean demo, final int size, final long offset) {
     var sql =
         db.sql(
                 "SELECT * FROM garments WHERE owner_id=:o AND demo=:d "
@@ -56,7 +57,7 @@ public class GarmentRepository {
     return sql.map(this::map).all();
   }
 
-  public Flux<Garment> selected(long owner, List<Long> ids) {
+  public Flux<Garment> selected(final long owner, final List<Long> ids) {
     return db.sql("SELECT * FROM garments WHERE owner_id=:o AND id=ANY(:ids)")
         .bind("o", owner)
         .bind("ids", ids.toArray(Long[]::new))
@@ -64,7 +65,7 @@ public class GarmentRepository {
         .all();
   }
 
-  public Flux<Garment> result(Operation op) {
+  public Flux<Garment> result(final Operation op) {
     if (op.item() != null) {
       return selected(op.owner(), List.of(op.item()));
     }
@@ -75,8 +76,8 @@ public class GarmentRepository {
         .all();
   }
 
-  public Mono<Garment> save(Garment g, UUID operation) {
-    var sql =
+  public Mono<Garment> save(final Garment g, final UUID operation) {
+    final var sql =
         g.id() == null
             ? db.sql(
                     """
@@ -104,7 +105,7 @@ public class GarmentRepository {
         .one();
   }
 
-  public Mono<Garment> favorite(long owner, long id, boolean value) {
+  public Mono<Garment> favorite(final long owner, final long id, final boolean value) {
     return db.sql("UPDATE garments SET favorite=:v WHERE id=:i AND owner_id=:o RETURNING *")
         .bind("o", owner)
         .bind("i", id)
@@ -113,7 +114,7 @@ public class GarmentRepository {
         .one();
   }
 
-  public Mono<Garment> delete(long owner, long id) {
+  public Mono<Garment> delete(final long owner, final long id) {
     return db.sql(
             """
             DELETE FROM garments WHERE owner_id=:o AND id=:i
@@ -126,7 +127,7 @@ public class GarmentRepository {
         .one();
   }
 
-  public Mono<Void> reset(long owner, List<String> removed) {
+  public Mono<Void> reset(final long owner, final List<String> removed) {
     return db.sql("UPDATE garments SET category=NULL WHERE owner_id=:o AND category=ANY(:removed)")
         .bind("o", owner)
         .bind("removed", removed.toArray(String[]::new))

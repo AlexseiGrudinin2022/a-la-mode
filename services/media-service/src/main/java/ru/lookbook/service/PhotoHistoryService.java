@@ -1,6 +1,5 @@
 package ru.lookbook.service;
 
-import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -19,19 +18,17 @@ public class PhotoHistoryService implements ru.platform.EventHandler {
   private final PhotoRepository repository;
   private final UserFileService files;
 
-  private Flux<Version> versions(long owner, UUID id) {
+  private Flux<Version> versions(final long owner, final UUID id) {
     return repository
         .versions(owner, id)
         .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND)));
   }
 
-  public Mono<List<Dto.Revision>> list(long owner, UUID id) {
-    return versions(owner, id)
-        .map(v -> new Dto.Revision(v.number(), v.savedAt(), false))
-        .collectList();
+  public Flux<Dto.Revision> list(final long owner, final UUID id) {
+    return versions(owner, id).map(v -> new Dto.Revision(v.number(), v.savedAt(), false));
   }
 
-  public Mono<Dto.Image> image(long owner, UUID id, Integer number) {
+  public Mono<Dto.Image> image(final long owner, final UUID id, final Integer number) {
     return versions(owner, id)
         .filter(v -> number == null || v.number() == number)
         .next()
@@ -41,7 +38,7 @@ public class PhotoHistoryService implements ru.platform.EventHandler {
   }
 
   @Override
-  public Mono<Void> handle(ru.platform.Event event) {
+  public Mono<Void> handle(final ru.platform.Event event) {
     return repository.remove(event.ownerId(), event.payload().photoId());
   }
 }

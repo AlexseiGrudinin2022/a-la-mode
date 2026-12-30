@@ -14,7 +14,7 @@ import ru.lookbook.entity.Account;
 public class AccountRepository {
   private final DatabaseClient db;
 
-  private Account map(io.r2dbc.spi.Readable row) {
+  private Account map(final io.r2dbc.spi.Readable row) {
     return new Account(
         row.get("id", Long.class),
         row.get("login", String.class),
@@ -22,11 +22,11 @@ public class AccountRepository {
         Role.valueOf(row.get("role", String.class)));
   }
 
-  public Mono<Account> byId(long id) {
+  public Mono<Account> byId(final long id) {
     return db.sql("SELECT * FROM accounts WHERE id=:id").bind("id", id).map(this::map).one();
   }
 
-  public Mono<Account> byLogin(String name) {
+  public Mono<Account> byLogin(final String name) {
     return db.sql("SELECT * FROM accounts WHERE login=:login")
         .bind("login", name)
         .map(this::map)
@@ -37,7 +37,7 @@ public class AccountRepository {
     return db.sql("SELECT * FROM accounts ORDER BY id").map(this::map).all();
   }
 
-  public Mono<Account> insert(String name, String hash, Role role) {
+  public Mono<Account> insert(final String name, final String hash, final Role role) {
     return db.sql(
             """
               INSERT INTO accounts(login,password_hash,role) VALUES(:login,:hash,:role)
@@ -50,7 +50,7 @@ public class AccountRepository {
         .one();
   }
 
-  public Mono<Account> role(long id, Role role) {
+  public Mono<Account> role(final long id, final Role role) {
     return db.sql("UPDATE accounts SET role=:role WHERE id=:id RETURNING *")
         .bind("id", id)
         .bind("role", role.name())

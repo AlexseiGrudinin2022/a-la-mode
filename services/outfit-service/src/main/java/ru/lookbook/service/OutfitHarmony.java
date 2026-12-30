@@ -22,7 +22,7 @@ class OutfitHarmony {
   private static final int ECHO = 2, RELATED = 1, CONFLICT = -5, STYLE_CONFLICT = -4;
 
   /** Джинсовые оттенки сочетаются с хаки и коричневым. У ярких цветов важен повтор. */
-  private int colors(Color a, Color b) {
+  private int colors(final Color a, final Color b) {
     if (a == b) {
       return ECHO;
     }
@@ -39,11 +39,11 @@ class OutfitHarmony {
     return CONFLICT;
   }
 
-  private boolean denim(Color color) {
+  private boolean denim(final Color color) {
     return color == Color.BLUE || color == Color.SKY;
   }
 
-  private int styles(Style a, Style b) {
+  private int styles(final Style a, final Style b) {
     if (a == b) {
       return ECHO;
     }
@@ -61,15 +61,15 @@ class OutfitHarmony {
   /**
    * Средняя добавка на вещь, чтобы комплект из двух вещей не вытеснял платье только за счёт длины.
    */
-  double score(List<Item> items) {
+  double score(final List<Item> items) {
     if (items.size() < 2) {
       return 0;
     }
     int total = 0;
     for (int i = 0; i < items.size(); i++) {
-      var a = items.get(i);
+      final var a = items.get(i);
       for (int j = 0; j < i; j++) {
-        var b = items.get(j);
+        final var b = items.get(j);
         total += colors(a.color(), b.color()) + styles(a.style(), b.style());
       }
     }
@@ -77,7 +77,7 @@ class OutfitHarmony {
   }
 
   /** Выбирает нейтральное дополнение с учётом предпочтений события и уже выбранных оттенков. */
-  boolean preferGrey(List<Item> items, List<Color> preferred) {
+  boolean preferGrey(final List<Item> items, final List<Color> preferred) {
     if (preferred.contains(Color.GREY) != preferred.contains(Color.BEIGE)) {
       return preferred.contains(Color.GREY);
     }

@@ -21,17 +21,20 @@ class EventValidationService {
 
   /** Собирает проверенный список в выбранном администратором порядке. */
   List<EventRule> validate(
-      List<EventRule> edits, Settings previous, Settings defaults, List<Long> audience) {
-    var known = new HashSet<String>();
+      final List<EventRule> edits,
+      final Settings previous,
+      final Settings defaults,
+      final List<Long> audience) {
+    final var known = new HashSet<String>();
     previous.events().forEach(rule -> known.add(rule.id()));
     defaults.events().forEach(rule -> known.add(rule.id()));
-    var products = new HashSet<String>();
+    final var products = new HashSet<String>();
     defaults.offers().forEach(product -> products.add(product.id()));
-    var users = new HashSet<Long>();
-    var names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-    var result = new ArrayList<EventRule>();
-    for (var rule : edits) {
-      String name = SettingsValidationService.name(rule.name());
+    final var users = new HashSet<Long>();
+    final var names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    final var result = new ArrayList<EventRule>();
+    for (final var rule : edits) {
+      final String name = SettingsValidationService.name(rule.name());
       check(names.add(name), "Событие с таким названием уже есть.");
       String key = rule.id();
       if (key == null) {
@@ -49,8 +52,8 @@ class EventValidationService {
     return List.copyOf(result);
   }
 
-  private static void validateSelections(EventRule rule) {
-    for (var list :
+  private static void validateSelections(final EventRule rule) {
+    for (final var list :
         List.of(
             rule.required(),
             rule.optional(),
@@ -61,8 +64,8 @@ class EventValidationService {
             rule.users())) {
       check(list.size() == new HashSet<>(list).size(), "Уберите повторяющиеся значения.");
     }
-    var required = rule.required();
-    var optional = rule.optional();
+    final var required = rule.required();
+    final var optional = rule.optional();
     check(!required.isEmpty() || !optional.isEmpty(), "Выберите хотя бы одну группу одежды.");
     check(Collections.disjoint(required, optional), "Для группы можно выбрать только один режим.");
     check(
@@ -78,7 +81,8 @@ class EventValidationService {
   }
 
   /** Сохраняет параметры под нормализованным именем и стабильным идентификатором. */
-  static EventRule named(EventRule rule, String id, String name, boolean enabled) {
+  static EventRule named(
+      final EventRule rule, final String id, final String name, final boolean enabled) {
     return new EventRule(
         id,
         name,

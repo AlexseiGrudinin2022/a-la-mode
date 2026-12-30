@@ -22,14 +22,14 @@ public class ReservationController implements ru.contract.media.api.MediaApi {
   private final PhotoViewService views;
 
   @Override
-  public Mono<Receipt> reserve(Mono<Reservation> request, ServerWebExchange exchange) {
+  public Mono<Receipt> reserve(final Mono<Reservation> request, final ServerWebExchange exchange) {
     return Identity.ownerId()
         .flatMap(o -> request.flatMap(r -> service.reserve(o, r)))
         .map(id -> new Receipt().operation(id));
   }
 
   @PostMapping("/internal/v1/images")
-  public Mono<List<byte[]>> images(@RequestBody List<Dto.Item> items) {
+  public Mono<List<byte[]>> images(@RequestBody final List<Dto.Item> items) {
     return Identity.ownerId().flatMap(o -> views.images(o, items));
   }
 }

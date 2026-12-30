@@ -8,8 +8,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import ru.lookbook.dto.Catalog.Air;
 import ru.lookbook.dto.Catalog.Group;
 import ru.lookbook.dto.Catalog.Kind;
+import ru.lookbook.dto.Catalog.Style;
 import ru.lookbook.dto.Dto;
 
 /** Формирует предложения Ozon. */
@@ -20,28 +22,35 @@ public class ProductLinks {
 
   private final ProductCatalogService catalog;
 
-  /** Составляет предложение с прямой и поисковой ссылками. */
-  Dto.Product product(Dto.Settings rules, String key, String reason) {
-    var entry = rules.offers().stream().filter(p -> p.id().equals(key)).findFirst().orElse(null);
-    if (entry == null) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Нет такого товара в каталоге.");
-    }
-    String query = URLEncoder.encode(catalog.query(entry), StandardCharsets.UTF_8);
-    return new Dto.Product(
-        key, entry.name(), entry.url(), OZON_SEARCH + query, reason, catalog.details(entry));
+  Dto.Offer offer(final Dto.Settings rules, final String key) {
+    return rules.offers().stream()
+        .filter(p -> p.id().equals(key))
+        .findFirst()
+        .orElseThrow(
+            () -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Неизвестный тип покупки."));
   }
 
-  boolean hasDetails(Dto.Offer offer) {
-    return !catalog.details(offer).isEmpty();
+  static String search(final String query) {
+    return OZON_SEARCH + URLEncoder.encode(query, StandardCharsets.UTF_8);
   }
 
-  boolean withinRange(Dto.Offer offer, Integer temperature) {
-    return catalog.withinRange(offer, temperature);
+  /**
+   * В ссылке только общие свойства. Личные названия, координаты и фотографии остаются на сервере.
+   */
+  Dto.Product product(
+      final Dto.Settings rules,
+      final String key,
+      final String reason,
+      final Style style,
+      final Air air) {
+    final var entry = offer(rules, key);
+    final String query = (entry.name() + " " + entry.keywords()).strip();
+    return new Dto.Product(key, entry.name(), search(query), reason, entry.keywords(), style, air);
   }
 
   /** Утеплённые брюки не заменяют куртку, а кепка не заменяет зимнюю шапку. */
-  boolean owned(String key, List<Dto.Item> items) {
-    var pattern = catalog.pattern(key);
+  boolean owned(final String key, final List<Dto.Item> items) {
+    final var pattern = catalog.pattern(key);
     return items.stream()
         .anyMatch(
             i ->

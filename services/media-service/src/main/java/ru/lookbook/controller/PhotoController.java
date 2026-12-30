@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import ru.lookbook.config.ApiPaths;
 import ru.lookbook.dto.Catalog.Presentation;
@@ -40,7 +41,7 @@ public class PhotoController {
 
   /** Создаёт черновик одной вещи. */
   @PostMapping(value = "/previews", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-  public Mono<Preview> preview(@RequestPart FilePart file) {
+  public Mono<Preview> preview(@RequestPart final FilePart file) {
     return Identity.ownerId()
         .flatMap(o -> Uploads.bytes(file).flatMap(bytes -> photos.process(o, bytes, Mode.SINGLE)))
         .map(list -> mapper.model(list.getFirst()));
@@ -48,7 +49,7 @@ public class PhotoController {
 
   /** Разбирает фотографию на отдельные черновики для проверки пользователем. */
   @PostMapping(value = "/previews/split", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-  public Mono<List<Preview>> split(@RequestPart FilePart file) {
+  public Mono<List<Preview>> split(@RequestPart final FilePart file) {
     return Identity.ownerId()
         .flatMap(o -> Uploads.bytes(file).flatMap(bytes -> photos.process(o, bytes, Mode.SPLIT)))
         .map(list -> list.stream().map(mapper::model).toList());
@@ -56,7 +57,7 @@ public class PhotoController {
 
   /** Принимает результат ручной очистки снимка. */
   @PostMapping(value = "/previews/retouch", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-  public Mono<Preview> retouch(@RequestPart FilePart file) {
+  public Mono<Preview> retouch(@RequestPart final FilePart file) {
     return Identity.ownerId()
         .flatMap(o -> Uploads.bytes(file).flatMap(bytes -> photos.process(o, bytes, Mode.RETOUCH)))
         .map(list -> mapper.model(list.getFirst()));
@@ -65,33 +66,32 @@ public class PhotoController {
   /** Отдаёт фотографию вещи в запрошенном виде. */
   @GetMapping("/photos/{id}")
   public Mono<ResponseEntity<byte[]>> image(
-      @PathVariable UUID id, @RequestParam(defaultValue = "PHOTO") Presentation view) {
+      @PathVariable final UUID id, @RequestParam(defaultValue = "PHOTO") final Presentation view) {
     return Identity.ownerId().flatMap(o -> views.view(o, id, view)).map(this::binary);
   }
 
   /** Список версий постоянного снимка без внутренних адресов файлов. */
   @GetMapping("/photos/{id}/versions")
-  public Mono<List<Revision>> revisions(@PathVariable UUID id) {
-    return Identity.ownerId()
-        .flatMap(o -> history.list(o, id))
-        .map(list -> list.stream().map(mapper::model).toList());
+  public Flux<Revision> revisions(@PathVariable final UUID id) {
+    return Identity.ownerId().flatMapMany(o -> history.list(o, id)).map(mapper::model);
   }
 
   /** Возвращает изображение выбранной редакции только её владельцу. */
   @GetMapping("/photos/{id}/versions/{number}")
-  public Mono<ResponseEntity<byte[]>> revision(@PathVariable UUID id, @PathVariable int number) {
+  public Mono<ResponseEntity<byte[]>> revision(
+      @PathVariable final UUID id, @PathVariable final int number) {
     return Identity.ownerId().flatMap(o -> history.image(o, id, number)).map(this::binary);
   }
 
   /** Показывает вариант оформления до сохранения вещи. */
   @GetMapping("/previews/{id}/image")
   public Mono<ResponseEntity<byte[]>> previewImage(
-      @PathVariable UUID id, @RequestParam Presentation view) {
+      @PathVariable final UUID id, @RequestParam final Presentation view) {
     return Identity.ownerId().flatMap(o -> views.draftView(o, id, view)).map(this::binary);
   }
 
   /** Устанавливает тип содержимого и правила кэширования изображения. */
-  private ResponseEntity<byte[]> binary(Dto.Image image) {
+  private ResponseEntity<byte[]> binary(final Dto.Image image) {
     return ResponseEntity.ok()
         .cacheControl(CacheControl.noStore())
         .contentType(MediaType.parseMediaType(image.mediaType()))

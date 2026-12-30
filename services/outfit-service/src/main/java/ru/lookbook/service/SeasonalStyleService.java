@@ -61,20 +61,20 @@ public class SeasonalStyleService {
     }
 
     /** Решает, нужен ли дополнительный слой для выбранного мероприятия. */
-    boolean layer(boolean occasionLayer) {
+    boolean layer(final boolean occasionLayer) {
       return cold() || air == Air.COOL || air == Air.MILD && occasionLayer;
     }
   }
 
   /** Сопоставляет измеренную температуру или сезон с настроенными границами. */
-  Conditions conditions(Season season, Integer temperature, WeatherRules rules) {
-    if (season == null && temperature == null) {
-      temperature = rules.temperature();
-    }
-    if (season == null) {
-      season = rules.season() == null ? Seasons.currentSeason() : rules.season();
-    }
-    Air air;
+  Conditions conditions(final Season requested, final Integer degrees, final WeatherRules rules) {
+    final Integer temperature =
+        requested == null && degrees == null ? rules.temperature() : degrees;
+    final Season season =
+        requested != null
+            ? requested
+            : rules.season() == null ? Seasons.currentSeason() : rules.season();
+    final Air air;
     if (temperature == null) {
       air =
           switch (season) {
@@ -98,13 +98,13 @@ public class SeasonalStyleService {
   }
 
   /** Определяет признаки утеплённой вещи в её названии. */
-  private static boolean insulated(String name) {
+  private static boolean insulated(final String name) {
     return INSULATED.stream().anyMatch(name::contains);
   }
 
   /** Учитывает явные признаки лёгких и утеплённых вещей в гардеробе и в каталоге Ozon. */
-  boolean suitableName(String title, Conditions c) {
-    String name = title.toLowerCase(Locale.ROOT);
+  boolean suitableName(final String title, final Conditions c) {
+    final String name = title.toLowerCase(Locale.ROOT);
     if (insulated(name)) {
       return !c.warm() && c.air != Air.MILD;
     }
@@ -112,7 +112,7 @@ public class SeasonalStyleService {
   }
 
   /** Проверяет допустимость вещи при заданных условиях. */
-  boolean suitable(Item item, Conditions c) {
+  boolean suitable(final Item item, final Conditions c) {
     if (!suitableName(item.name(), c)) {
       return false;
     }
@@ -130,9 +130,9 @@ public class SeasonalStyleService {
   }
 
   /** Оценивает сезонность вещи и её пригодность по температуре. */
-  int score(Item item, Conditions c) {
-    Kind kind = item.kind();
-    int seasonBonus =
+  int score(final Item item, final Conditions c) {
+    final Kind kind = item.kind();
+    final int seasonBonus =
         switch (c.season) {
           case WINTER ->
               kind == Kind.KNIT || kind == Kind.COAT || kind == Kind.SCARF ? SEASON_BONUS : 0;
@@ -157,7 +157,7 @@ public class SeasonalStyleService {
           case JACKET -> c.air == Air.COOL ? COOL_JACKET : 0;
           default -> 0;
         };
-    String name = item.name().toLowerCase(Locale.ROOT);
+    final String name = item.name().toLowerCase(Locale.ROOT);
     if (c.cold() && insulated(name)) {
       weight += INSULATED_BONUS;
     }
@@ -165,12 +165,12 @@ public class SeasonalStyleService {
   }
 
   /** Формирует совет о погоде для готового образа. */
-  String advice(Conditions c, List<Item> items) {
+  String advice(final Conditions c, final List<Item> items) {
     return switch (c.air) {
       case COLD -> {
-        boolean outer =
+        final boolean outer =
             items.stream().anyMatch(i -> i.kind().group == ru.lookbook.dto.Catalog.Group.OUTER);
-        boolean warmLayer =
+        final boolean warmLayer =
             items.stream()
                 .anyMatch(
                     i ->

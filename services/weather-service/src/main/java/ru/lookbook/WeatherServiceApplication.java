@@ -19,8 +19,8 @@ public class WeatherServiceApplication {
 
   /** У внешних запросов нет токенов внутренней сети или автоматического перехода по редиректам. */
   @org.springframework.context.annotation.Bean
-  public WebClient weatherClient(WebClient.Builder builder, WeatherSettings settings) {
-    var http =
+  public WebClient weatherClient(final WebClient.Builder builder, final WeatherSettings settings) {
+    final var http =
         HttpClient.create()
             .compress(true)
             .httpResponseDecoder(
@@ -34,7 +34,7 @@ public class WeatherServiceApplication {
         .build();
   }
 
-  public static void main(String[] args) {
+  public static void main(final String[] args) {
     SpringApplication.run(WeatherServiceApplication.class, args);
   }
 }

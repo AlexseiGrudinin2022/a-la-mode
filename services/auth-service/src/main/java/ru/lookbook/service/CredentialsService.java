@@ -18,7 +18,7 @@ class CredentialsService {
   private final String dummy = passwords.encode(UUID.randomUUID().toString());
 
   /** Проверяет длину пароля в символах и байтах UTF-8 перед хешированием. */
-  String hash(String secret) {
+  String hash(final String secret) {
     if (secret.isBlank()
         || secret.length() < Limits.PASSWORD_MIN
         || secret.getBytes(StandardCharsets.UTF_8).length > Limits.PASSWORD_MAX_BYTES) {
@@ -31,12 +31,12 @@ class CredentialsService {
   }
 
   /** Убирает внешние пробелы и приводит логин к нижнему регистру. */
-  String normalize(String login) {
+  String normalize(final String login) {
     return login.strip().toLowerCase(Locale.ROOT);
   }
 
   /** Выполняет сравнение и для неизвестного пользователя с подставным хешем. */
-  boolean matches(String input, String hash) {
+  boolean matches(final String input, final String hash) {
     return input.getBytes(StandardCharsets.UTF_8).length <= Limits.PASSWORD_MAX_BYTES
         && passwords.matches(input, hash == null ? dummy : hash)
         && hash != null;

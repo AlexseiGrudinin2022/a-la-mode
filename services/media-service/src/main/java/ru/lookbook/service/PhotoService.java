@@ -43,16 +43,16 @@ public class PhotoService {
 
   private record Frame(long owner, Mode mode, BufferedImage image, String fingerprint) {}
 
-  public Mono<List<Dto.Preview>> process(long owner, byte[] file, Mode mode) {
+  public Mono<List<Dto.Preview>> process(final long owner, final byte[] file, final Mode mode) {
     return Mono.defer(
         () -> {
           if (!slots.tryAcquire()) {
             return Mono.error(new java.util.concurrent.RejectedExecutionException());
           }
-          long start = System.nanoTime();
+          final long start = System.nanoTime();
           return Mono.fromCallable(
                   () -> {
-                    var image = decoder.decode(file);
+                    final var image = decoder.decode(file);
                     return new Frame(owner, mode, image, recipes.fingerprint(image, mode));
                   })
               .subscribeOn(cpu)
@@ -62,8 +62,8 @@ public class PhotoService {
                   results ->
                       Mono.fromCallable(
                           () -> {
-                            List<Dto.Preview> previews = new java.util.ArrayList<>();
-                            for (var r : results) {
+                            final List<Dto.Preview> previews = new java.util.ArrayList<>();
+                            for (final var r : results) {
                               previews.add(store(owner, r));
                             }
                             return previews;
@@ -79,7 +79,7 @@ public class PhotoService {
         });
   }
 
-  private Mono<List<Result>> resolve(Frame f, byte[] file) {
+  private Mono<List<Result>> resolve(final Frame f, final byte[] file) {
     return recipes
         .exact(f.owner, f.fingerprint)
         .flatMap(
@@ -95,7 +95,7 @@ public class PhotoService {
         .switchIfEmpty(Mono.defer(() -> recognize(f, file)));
   }
 
-  private Mono<List<Result>> similar(Frame f) {
+  private Mono<List<Result>> similar(final Frame f) {
     if (f.mode != Mode.SPLIT) {
       return Mono.empty();
     }
@@ -124,7 +124,7 @@ public class PhotoService {
         .doOnNext(list -> metrics.counter("photo.path", "route", "shape").increment());
   }
 
-  private Mono<List<Result>> recognize(Frame f, byte[] file) {
+  private Mono<List<Result>> recognize(final Frame f, final byte[] file) {
     metrics.counter("photo.path", "route", "analysis").increment();
     return analysis
         .analyze(file, f.mode, f.image.getWidth(), f.image.getHeight())
@@ -134,9 +134,9 @@ public class PhotoService {
               if (steps.isEmpty() && f.mode == Mode.SPLIT) {
                 return Mono.just(List.<Result>of());
               }
-              var recipe = new PhotoRecipe(PhotoRecipe.VERSION, f.fingerprint, f.mode, steps);
-              var results = execute(f, recipe);
-              var signature =
+              final var recipe = new PhotoRecipe(PhotoRecipe.VERSION, f.fingerprint, f.mode, steps);
+              final var results = execute(f, recipe);
+              final var signature =
                   f.mode == Mode.SPLIT
                       ? templates.signature(templates.measure(f.image), results)
                       : null;
@@ -151,18 +151,18 @@ public class PhotoService {
             });
   }
 
-  private List<Result> execute(Frame f, PhotoRecipe recipe) {
+  private List<Result> execute(final Frame f, final PhotoRecipe recipe) {
     return recipe.steps().stream().map(s -> render.execute(f.image, s)).toList();
   }
 
   /** Кодирует результат и привязывает новый черновик к текущей сессии. */
-  private Dto.Preview store(long owner, Result item) throws IOException {
-    var buffer = new ByteArrayOutputStream();
+  private Dto.Preview store(final long owner, final Result item) throws IOException {
+    final var buffer = new ByteArrayOutputStream();
     if (!ImageIO.write(item.picture(), "jpg", buffer) || buffer.size() == 0) {
       throw new IOException("Не удалось закодировать черновик");
     }
-    var id = UUID.randomUUID();
-    var data = buffer.toByteArray();
+    final var id = UUID.randomUUID();
+    final var data = buffer.toByteArray();
     drafts.put(owner, id, data);
     return new Dto.Preview(
         id,

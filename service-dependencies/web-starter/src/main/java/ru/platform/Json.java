@@ -8,18 +8,18 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public final class Json {
   private final ObjectMapper mapper;
 
-  public String write(Object state) {
+  public String write(final Object state) {
     try {
       return mapper.writeValueAsString(state);
-    } catch (JsonProcessingException ex) {
+    } catch (final JsonProcessingException ex) {
       throw new IllegalArgumentException(ex);
     }
   }
 
-  public <T> T read(String text, Class<T> type) {
+  public <T> T read(final String text, final Class<T> type) {
     try {
       return mapper.readValue(text, type);
-    } catch (JsonProcessingException ex) {
+    } catch (final JsonProcessingException ex) {
       throw new IllegalStateException(ex);
     }
   }

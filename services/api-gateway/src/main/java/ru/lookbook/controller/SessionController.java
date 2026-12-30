@@ -26,7 +26,7 @@ public class SessionController {
   private final ApiMapper mapper;
 
   @GetMapping("/session")
-  public Mono<Model.Session> session(ServerWebExchange exchange) {
+  public Mono<Model.Session> session(final ServerWebExchange exchange) {
     return exchange
         .<Mono<CsrfToken>>getRequiredAttribute(CsrfToken.class.getName())
         .flatMap(
@@ -42,19 +42,19 @@ public class SessionController {
   @PostMapping("/register")
   @ResponseStatus(HttpStatus.CREATED)
   public Mono<Model.Account> register(
-      @Valid @RequestBody Model.Credentials input, WebSession session) {
+      @Valid @RequestBody final Model.Credentials input, final WebSession session) {
     return sessions.enter(session, mapper.input(input), true).map(mapper::model);
   }
 
   @PostMapping("/login")
   public Mono<Model.Account> login(
-      @Valid @RequestBody Model.Credentials input, WebSession session) {
+      @Valid @RequestBody final Model.Credentials input, final WebSession session) {
     return sessions.enter(session, mapper.input(input), false).map(mapper::model);
   }
 
   @PostMapping("/logout")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public Mono<Void> logout(WebSession session) {
+  public Mono<Void> logout(final WebSession session) {
     return session.invalidate();
   }
 }

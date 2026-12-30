@@ -88,11 +88,13 @@ public final class Model {
   /** Публичное представление без списка пользователей и внутренних правил. */
   public record EventOption(String id, String label, EventIcon icon, boolean weather) {}
 
-  /** Карточка предложения Ozon в общих настройках. */
+  /** Критерии поиска без привязки к продавцу или артикулу. */
   public record Offer(
       @NotBlank @Size(max = Limits.OFFER_ID) String id,
       @NotBlank @Size(max = Limits.OFFER_NAME) String name,
-      @NotBlank @Size(max = Limits.OFFER_URL) String url,
+      @Size(max = Limits.OFFER_NAME) String keywords,
+      @Min(1) @Max(10000000) Integer budget,
+      @DecimalMin("0") @DecimalMax("5") Double minRating,
       boolean enabled) {}
 
   /** Редакция общих справочников и правил приложения. */
@@ -168,7 +170,19 @@ public final class Model {
 
   /** Предложение покупки со ссылками и объяснением выбора. */
   public record Product(
-      String id, String name, String url, String search, String reason, String details) {}
+      String id, String name, String search, String reason, String details, Style style, Air air) {}
+
+  /** Проверенная выдача магазина на момент запроса. */
+  public record Listing(String name, String url, int price, Double rating) {}
+
+  /** Результат сравнения предложений с резервным поиском. */
+  public record Matches(
+      String marketplace,
+      String search,
+      String query,
+      boolean neural,
+      String checkedAt,
+      List<Listing> choices) {}
 
   /** Город или координаты устройства, смещение времени и признак работы без сети. */
   public record City(
@@ -212,7 +226,8 @@ public final class Model {
   public record Purchase(Long id, Product product, boolean bought) {}
 
   /** Изменение состояния товара в списке покупок. */
-  public record Order(@NotBlank String product, boolean demo, boolean bought) {}
+  public record Order(
+      @NotBlank String product, boolean demo, boolean bought, Style style, Air air) {}
 
   /** Состав и условия образа для сохранения. */
   public record Save(

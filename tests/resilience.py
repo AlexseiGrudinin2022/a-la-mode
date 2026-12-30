@@ -67,8 +67,14 @@ def check():
     raw = user.call(photo)
     climate = user.call("config")["normal"]
     assert climate and climate["source"] == "NORMAL"
+    lookup = "purchases/matches?product=knit&style=CASUAL&air=COLD"
+    online = user.call(lookup)
+    assert online["neural"] and online["query"] and online["marketplace"] == "Ozon"
     try:
         compose("stop", "ai-service", "weather-service")
+        fallback = user.call(lookup)
+        assert not fallback["neural"] and fallback["search"].startswith("https://www.ozon.ru/search/")
+        print("Neural selection and search fallback without AI OK", flush=True)
         compose("restart", "media-service")
         compose("up", "--no-build", "-d", "--wait", "media-service")
         cached = user.call("config")["normal"]

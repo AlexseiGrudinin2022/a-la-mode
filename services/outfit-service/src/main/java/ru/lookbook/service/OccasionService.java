@@ -20,8 +20,8 @@ class OccasionService {
   private static final String RESOURCE = "occasions.json";
   private final List<EventRule> defaults;
 
-  OccasionService(ObjectMapper json) throws IOException {
-    var resource = new ClassPathResource(RESOURCE);
+  OccasionService(final ObjectMapper json) throws IOException {
+    final var resource = new ClassPathResource(RESOURCE);
     defaults = List.of(json.readValue(resource.getContentAsByteArray(), EventRule[].class));
   }
 
@@ -30,12 +30,12 @@ class OccasionService {
     return defaults;
   }
 
-  private boolean allowed(EventRule rule, long account) {
+  private boolean allowed(final EventRule rule, final long account) {
     return rule.enabled() && (rule.users().isEmpty() || rule.users().contains(account));
   }
 
   /** Исключает скрытые события и не раскрывает аудиторию другим пользователям. */
-  List<EventOption> available(Dto.Settings settings, long account) {
+  List<EventOption> available(final Dto.Settings settings, final long account) {
 
     return settings.events().stream()
         .filter(rule -> allowed(rule, account))
@@ -44,7 +44,7 @@ class OccasionService {
   }
 
   /** Ищет доступное событие, в том числе при просмотре сохранённых образов. */
-  Optional<EventRule> find(Dto.Settings settings, String id, long account) {
+  Optional<EventRule> find(final Dto.Settings settings, final String id, final long account) {
 
     return settings.events().stream()
         .filter(rule -> rule.id().equals(id) && allowed(rule, account))
@@ -52,7 +52,7 @@ class OccasionService {
   }
 
   /** Применяет одинаковую проверку доступа при генерации и сохранении. */
-  EventRule requireEvent(Dto.Settings settings, String id, long account) {
+  EventRule requireEvent(final Dto.Settings settings, final String id, final long account) {
     return find(settings, id, account)
         .orElseThrow(
             () ->
@@ -62,8 +62,8 @@ class OccasionService {
   }
 
   /** Проверяет группу одежды и перечень подходящих видов аксессуаров. */
-  static boolean accepts(EventRule rule, Item item) {
-    var group = item.kind().group;
+  static boolean accepts(final EventRule rule, final Item item) {
+    final var group = item.kind().group;
     return (rule.required().contains(group) || rule.optional().contains(group))
         && (group != Group.ACCESSORY
             || rule.accessories().isEmpty()
@@ -71,7 +71,7 @@ class OccasionService {
   }
 
   /** Возвращает названия обязательных групп, для которых не нашлось вещей. */
-  static List<String> missing(EventRule rule, List<Item> items) {
+  static List<String> missing(final EventRule rule, final List<Item> items) {
     return rule.required().stream()
         .filter(g -> items.stream().noneMatch(i -> i.kind().group == g))
         .map(g -> g.label)

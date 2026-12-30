@@ -27,7 +27,7 @@ public class WeatherController implements WeatherApi {
 
   /** Принимает координаты или название города для расчёта погоды. */
   @PostMapping("/api/weather")
-  public Mono<Model.Weather> current(@Valid @RequestBody Model.City input) {
+  public Mono<Model.Weather> current(@Valid @RequestBody final Model.City input) {
     return service.current(mapper.input(input)).map(mapper::model);
   }
 
@@ -38,7 +38,7 @@ public class WeatherController implements WeatherApi {
   }
 
   @Override
-  public Mono<Weather> normal(String city, ServerWebExchange exchange) {
+  public Mono<Weather> normal(final String city, final ServerWebExchange exchange) {
     return Mono.fromCallable(() -> json.convertValue(service.normal(city), Weather.class))
         .subscribeOn(Schedulers.boundedElastic());
   }

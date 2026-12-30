@@ -14,7 +14,7 @@ import ru.lookbook.entity.Operation;
 public class OperationRepository {
   private final DatabaseClient db;
 
-  private Operation map(io.r2dbc.spi.Readable row) {
+  private Operation map(final io.r2dbc.spi.Readable row) {
     return new Operation(
         row.get("id", UUID.class),
         row.get("owner_id", Long.class),
@@ -22,8 +22,9 @@ public class OperationRepository {
         row.get("item", Long.class));
   }
 
-  public Mono<Operation> start(long owner, String key, Long item, String changes) {
-    var stmt =
+  public Mono<Operation> start(
+      final long owner, final String key, final Long item, final String changes) {
+    final var stmt =
         db.sql(
                 """
 INSERT INTO operations(id,owner_id,request_key,item,changes)
@@ -38,7 +39,7 @@ ON CONFLICT(owner_id,request_key) DO UPDATE SET retry_at=excluded.retry_at RETUR
         .one();
   }
 
-  public Flux<Operation> pending(int batchSize) {
+  public Flux<Operation> pending(final int batchSize) {
     return db.sql(
             """
  UPDATE operations SET retry_at=DEFAULT WHERE id IN
@@ -50,7 +51,7 @@ ON CONFLICT(owner_id,request_key) DO UPDATE SET retry_at=excluded.retry_at RETUR
         .all();
   }
 
-  public Mono<Boolean> finish(UUID id) {
+  public Mono<Boolean> finish(final UUID id) {
     return db.sql("UPDATE operations SET changes=NULL WHERE id=:i AND changes IS NOT NULL")
         .bind("i", id)
         .fetch()
@@ -58,7 +59,7 @@ ON CONFLICT(owner_id,request_key) DO UPDATE SET retry_at=excluded.retry_at RETUR
         .map(n -> n == 1);
   }
 
-  public Mono<Void> abort(UUID id) {
+  public Mono<Void> abort(final UUID id) {
     return db.sql("DELETE FROM operations WHERE id=:i AND changes IS NOT NULL")
         .bind("i", id)
         .fetch()
@@ -66,7 +67,7 @@ ON CONFLICT(owner_id,request_key) DO UPDATE SET retry_at=excluded.retry_at RETUR
         .then();
   }
 
-  public Mono<Void> lock(long owner) {
+  public Mono<Void> lock(final long owner) {
     return db.sql("SELECT pg_advisory_xact_lock(:o)").bind("o", owner).map(row -> 1).one().then();
   }
 }

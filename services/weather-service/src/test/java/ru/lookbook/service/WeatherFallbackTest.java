@@ -38,10 +38,10 @@ class WeatherFallbackTest {
     server.createContext(
         "/",
         exchange -> {
-          var path = exchange.getRequestURI().getPath();
-          var key = exchange.getRequestHeaders().getFirst("X-Yandex-Weather-Key");
+          final var path = exchange.getRequestURI().getPath();
+          final var key = exchange.getRequestHeaders().getFirst("X-Yandex-Weather-Key");
           calls.add(path + (key == null ? "" : "#key"));
-          String body = responses.get(path);
+          final String body = responses.get(path);
           if (body == null) {
             exchange.sendResponseHeaders(503, -1);
           } else {
@@ -49,7 +49,7 @@ class WeatherFallbackTest {
               // Реальная страница возвращает заголовки больше стандартного лимита Netty.
               exchange.getResponseHeaders().set("X-Long-Header", "x".repeat(12 * 1024));
             }
-            var data = body.getBytes(StandardCharsets.UTF_8);
+            final var data = body.getBytes(StandardCharsets.UTF_8);
             exchange
                 .getResponseHeaders()
                 .set(
@@ -61,7 +61,7 @@ class WeatherFallbackTest {
           exchange.close();
         });
     server.start();
-    String base =
+    final String base =
         "http://" + server.getAddress().getHostString() + ":" + server.getAddress().getPort();
     settings.setApiUrl(URI.create(base + "/api"));
     settings.setPageUrl(URI.create(base + "/page"));
@@ -73,7 +73,7 @@ class WeatherFallbackTest {
     server.stop(0);
   }
 
-  private ObservationService service(String key) {
+  private ObservationService service(final String key) {
     return new ObservationService(
         new YandexPageService(http, settings),
         new YandexApiService(http, settings, key),
@@ -86,7 +86,7 @@ class WeatherFallbackTest {
   void brokenApiFallsBackToPage() {
     responses.put("/api", "{}");
     responses.put("/page", "<span class='AppFactTemperature_value'>−4°</span>");
-    var sample = service("fake").current(point).block();
+    final var sample = service("fake").current(point).block();
     assertThat(sample.source()).isEqualTo("YANDEX_PAGE");
     assertThat(sample.temperature()).isEqualTo(-4);
     assertThat(calls).containsExactly("/api#key", "/page");
@@ -100,8 +100,8 @@ class WeatherFallbackTest {
         """
         {"current_units":{"temperature_2m":"°C"},"current":{"temperature_2m":0.0}}
         """);
-    var weather = service("");
-    var pair = Mono.zip(weather.current(point), weather.current(point)).block();
+    final var weather = service("");
+    final var pair = Mono.zip(weather.current(point), weather.current(point)).block();
     assertThat(pair.getT1().source()).isEqualTo("OPEN_METEO");
     assertThat(pair.getT1().temperature()).isZero();
     assertThat(pair.getT2()).isEqualTo(pair.getT1());

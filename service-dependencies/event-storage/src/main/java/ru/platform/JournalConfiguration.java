@@ -17,7 +17,8 @@ import org.springframework.r2dbc.core.DatabaseClient;
 public class JournalConfiguration {
   @Bean
   @ConditionalOnMissingBean
-  Journal journal(DatabaseClient db, ObjectMapper mapper, JournalSettings settings) {
+  Journal journal(
+      final DatabaseClient db, final ObjectMapper mapper, final JournalSettings settings) {
     return new SqlJournal(db, mapper, settings);
   }
 }

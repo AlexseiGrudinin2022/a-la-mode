@@ -25,8 +25,8 @@ public class ReservationService {
 
   private record Input(UUID id, byte[] bytes, boolean demo) {}
 
-  public Mono<UUID> reserve(long owner, Reservation request) {
-    UUID op = request.getOperation();
+  public Mono<UUID> reserve(final long owner, final Reservation request) {
+    final UUID op = request.getOperation();
     return photos
         .committed(owner, op)
         .flatMap(
@@ -39,7 +39,7 @@ public class ReservationService {
                   .flatMapMany(Flux::fromIterable)
                   .concatMap(
                       i -> {
-                        var mime = i.demo ? "image/png" : "image/jpeg";
+                        final var mime = i.demo ? "image/png" : "image/jpeg";
                         return files
                             .write(owner, "photos/" + i.id, i.demo ? ".png" : ".jpg", mime, i.bytes)
                             .map(file -> new Version(i.id, 0, null, mime, file));
@@ -50,22 +50,23 @@ public class ReservationService {
             });
   }
 
-  private List<Input> validate(long owner, Reservation request) throws java.io.IOException {
-    var entries = request.getFiles();
-    var ids = new java.util.HashSet<UUID>();
-    var unique = new java.util.HashSet<UUID>();
+  private List<Input> validate(final long owner, final Reservation request)
+      throws java.io.IOException {
+    final var entries = request.getFiles();
+    final var ids = new java.util.HashSet<UUID>();
+    final var unique = new java.util.HashSet<UUID>();
     if (entries.isEmpty() || entries.size() > Limits.BATCH_ITEMS) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
     }
-    var result = new java.util.ArrayList<Input>();
-    for (var entry : entries) {
-      Integer sample = entry.getSample();
+    final var result = new java.util.ArrayList<Input>();
+    for (final var entry : entries) {
+      final Integer sample = entry.getSample();
       if (!ids.add(entry.getPhoto())
           || (sample == null && !unique.add(entry.getDraft()))
           || (sample != null && (sample < 1 || sample > 12 || entry.getDraft() != null))) {
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
       }
-      byte[] bytes =
+      final byte[] bytes =
           sample == null
               ? drafts.draft(owner, entry.getDraft())
               : new ClassPathResource("demo/%02d.png".formatted(sample)).getContentAsByteArray();

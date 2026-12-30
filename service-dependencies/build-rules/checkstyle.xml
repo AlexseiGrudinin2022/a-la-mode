@@ -22,6 +22,8 @@
     <module name="PackageName"/>
     <module name="MissingJavadocType"/>
     <module name="MethodName"/>
+    <module name="FinalParameters"/>
+    <module name="FinalLocalVariable"/>
     <module name="MemberName"/>
     <module name="ParameterName"/>
     <module name="LocalVariableName"/>

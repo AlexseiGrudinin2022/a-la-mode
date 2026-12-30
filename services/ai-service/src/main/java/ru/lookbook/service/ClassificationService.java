@@ -39,8 +39,8 @@ class ClassificationService {
             new InputStreamReader(
                 new ClassPathResource(LABELS).getInputStream(), StandardCharsets.UTF_8))) {
       for (String line; (line = lines.readLine()) != null; ) {
-        var fields = line.split(",");
-        var vector = new float[EMBEDDING_SIZE];
+        final var fields = line.split(",");
+        final var vector = new float[EMBEDDING_SIZE];
         for (int i = 0; i < vector.length; i++) {
           vector[i] = Float.parseFloat(fields[i + 1]);
         }
@@ -54,7 +54,7 @@ class ClassificationService {
         }
         try {
           vectors.put(vector, Kind.valueOf(fields[0].split(":")[0]));
-        } catch (IllegalArgumentException notGarment) {
+        } catch (final IllegalArgumentException notGarment) {
           distractors.add(vector);
         }
       }
@@ -62,29 +62,30 @@ class ClassificationService {
   }
 
   /** Оценивает преимущество сцены с человеком над предметной съёмкой. */
-  double personScore(ModelSessions models, BufferedImage original) throws OrtException {
-    var visual = embedding(models, original);
+  double personScore(final ModelSessions models, final BufferedImage original) throws OrtException {
+    final var visual = embedding(models, original);
     return (dot(visual, scenes.get("WORN")) - dot(visual, scenes.get("FLAT")))
         / Math.sqrt(dot(visual, visual));
   }
 
   /** Получает вектор признаков снимка с нормализацией каналов модели. */
-  private float[] embedding(ModelSessions models, BufferedImage image) throws OrtException {
+  private float[] embedding(final ModelSessions models, final BufferedImage image)
+      throws OrtException {
     return ((float[][])
             Inference.infer(models.get(CLIP_MODEL), image, 224, CHANNEL_MEAN, CHANNEL_STD))
         [0];
   }
 
   /** Выбирает тип вещи с учётом способа выделения объекта. */
-  Kind classify(ModelSessions models, BufferedImage image, boolean filterObjects)
+  Kind classify(final ModelSessions models, final BufferedImage image, final boolean filterObjects)
       throws OrtException {
-    var visual = embedding(models, image);
-    var best =
+    final var visual = embedding(models, image);
+    final var best =
         Collections.max(
             vectors.entrySet(), Comparator.comparingDouble(e -> dot(visual, e.getKey())));
-    double length = Math.sqrt(dot(visual, visual));
-    double score = dot(visual, best.getKey());
-    double cropped = croppedTops.stream().mapToDouble(v -> dot(visual, v)).max().orElse(0);
+    final double length = Math.sqrt(dot(visual, visual));
+    final double score = dot(visual, best.getKey());
+    final double cropped = croppedTops.stream().mapToDouble(v -> dot(visual, v)).max().orElse(0);
     if (filterObjects
         && distractors.stream()
             .anyMatch(other -> dot(visual, other) > Math.max(score, cropped) + .012 * length)) {
@@ -97,7 +98,7 @@ class ClassificationService {
   }
 
   /** Вычисляет скалярное произведение векторов признаков. */
-  private double dot(float[] a, float[] b) {
+  private double dot(final float[] a, final float[] b) {
     double sum = 0;
     for (int i = 0; i < a.length; i++) {
       sum += a[i] * b[i];

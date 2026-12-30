@@ -26,15 +26,16 @@ public class InternalSecurity {
   @Bean
   @ConditionalOnMissingBean
   ServiceTokens tokens(
-      @Value("${spring.application.name}") String app, @Value("${service.key}") String secret) {
+      @Value("${spring.application.name}") final String app,
+      @Value("${service.key}") final String secret) {
     return new ServiceTokens(app, secret);
   }
 
   @Bean
   @ConditionalOnMissingBean
   @ConditionalOnProperty(name = "platform.gateway", matchIfMissing = true, havingValue = "false")
-  SecurityWebFilterChain inside(ServerHttpSecurity http, ServiceTokens tokens) {
-    var converter = new ReactiveJwtAuthenticationConverter();
+  SecurityWebFilterChain inside(final ServerHttpSecurity http, final ServiceTokens tokens) {
+    final var converter = new ReactiveJwtAuthenticationConverter();
     converter.setJwtGrantedAuthoritiesConverter(
         jwt ->
             Flux.just(
@@ -49,6 +50,8 @@ public class InternalSecurity {
                     .hasRole("ADMIN")
                     .pathMatchers("/api/**")
                     .hasAnyRole("VISITOR", "ADMIN")
+                    .pathMatchers("/internal/v1/similarities")
+                    .hasAuthority("FROM_shopping-service")
                     .pathMatchers("/internal/v1/analyses")
                     .hasAuthority("FROM_media-service")
                     .pathMatchers("/internal/v1/events", "/internal/v1/reservations/**")

@@ -46,14 +46,14 @@ public class RoutingController {
   }
 
   @RequestMapping("/api/**")
-  public Mono<Void> forward(ServerWebExchange exchange, Authentication auth) {
-    var input = exchange.getRequest();
-    var uri = input.getURI();
-    var path = uri.getRawPath();
+  public Mono<Void> forward(final ServerWebExchange exchange, final Authentication auth) {
+    final var input = exchange.getRequest();
+    final var uri = input.getURI();
+    final var path = uri.getRawPath();
     if (!path.matches("/api/[a-zA-Z0-9/-]+")) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
-    var name =
+    final var name =
         ROUTES.entrySet().stream()
             .filter(
                 e ->
@@ -62,19 +62,19 @@ public class RoutingController {
             .map(Map.Entry::getValue)
             .findFirst()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-    Dto.Account user = (Dto.Account) auth.getPrincipal();
-    var request =
+    final Dto.Account user = (Dto.Account) auth.getPrincipal();
+    final var request =
         peer.request(
             name + "-service",
             input.getMethod(),
             path + (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery()),
             user.id(),
             user.role().name());
-    var type = input.getHeaders().getContentType();
+    final var type = input.getHeaders().getContentType();
     if (type != null) {
       request.contentType(type);
     }
-    var output = exchange.getResponse();
+    final var output = exchange.getResponse();
     return request
         .body(BodyInserters.fromDataBuffers(input.getBody()))
         .exchangeToMono(

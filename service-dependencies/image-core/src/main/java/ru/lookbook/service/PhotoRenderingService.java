@@ -33,14 +33,14 @@ class PhotoRenderingService {
 
   /** Вырезка до определения категории. */
   record Cutout(BufferedImage picture, Color color, byte[] matte) {
-    Cutout(BufferedImage picture, Color color) {
+    Cutout(final BufferedImage picture, final Color color) {
       this(picture, color, null);
     }
 
     /** Запоминает только разметку и решения классификатора. */
-    Result result(Kind kind, BitSet region) {
-      var action = region == null ? Action.CUT : Action.ISOLATE;
-      var bits = region == null ? null : region.toByteArray();
+    Result result(final Kind kind, final BitSet region) {
+      final var action = region == null ? Action.CUT : Action.ISOLATE;
+      final var bits = region == null ? null : region.toByteArray();
       return new Result(new Step(action, kind, color, bits, matte), picture, null);
     }
   }
@@ -49,15 +49,16 @@ class PhotoRenderingService {
   record Result(Step step, BufferedImage picture, Dto.Projection projection) {}
 
   /** Применяет точную разметку только к тому кадру, для которого она была рассчитана. */
-  Result execute(BufferedImage input, Step step) {
+  Result execute(final BufferedImage input, final Step step) {
     return switch (step.action()) {
       case WORN -> {
-        var item = worn.render(input, BitSet.valueOf(step.region()));
+        final var item = worn.render(input, BitSet.valueOf(step.region()));
         yield new Result(step, item.image(), item.projection());
       }
       case ISOLATE -> {
-        var isolated = InstanceService.layout(input).isolate(input, BitSet.valueOf(step.region()));
-        var item =
+        final var isolated =
+            InstanceService.layout(input).isolate(input, BitSet.valueOf(step.region()));
+        final var item =
             step.matte() == null ? onWhite(isolated, step.color()) : apply(isolated, step.matte());
         yield new Result(step, item.picture, null);
       }
@@ -67,11 +68,11 @@ class PhotoRenderingService {
   }
 
   /** Обрезает поля после работы ластиком. */
-  Cutout retouch(BufferedImage image) {
+  Cutout retouch(final BufferedImage image) {
     int l = image.getWidth(), t = image.getHeight(), r = 0, b = 0;
     for (int y = 0; y < image.getHeight(); y++) {
       for (int x = 0; x < image.getWidth(); x++) {
-        int rgb = image.getRGB(x, y);
+        final int rgb = image.getRGB(x, y);
         if (!paper(rgb)) {
           l = Math.min(l, x);
           r = Math.max(r, x);
@@ -89,11 +90,11 @@ class PhotoRenderingService {
   }
 
   /** Оценивает цвет по пикселям переднего плана. */
-  Color foregroundColor(BufferedImage image) {
-    var counts = new int[Color.values().length];
+  Color foregroundColor(final BufferedImage image) {
+    final var counts = new int[Color.values().length];
     for (int y = 0; y < image.getHeight(); y += 2) {
       for (int x = 0; x < image.getWidth(); x += 2) {
-        int rgb = image.getRGB(x, y);
+        final int rgb = image.getRGB(x, y);
         if (!paper(rgb)) {
           counts[nearest(rgb).ordinal()]++;
         }
@@ -104,34 +105,35 @@ class PhotoRenderingService {
   }
 
   /** Вписывает предмет в квадрат с полями для классификатора. */
-  BufferedImage paddedForClassification(BufferedImage image) {
-    double ratio = CLASSIFIER_CONTENT / Math.max(image.getWidth(), image.getHeight());
-    int w = Math.max(1, (int) (ratio * image.getWidth()));
-    int h = Math.max(1, (int) (ratio * image.getHeight()));
+  BufferedImage paddedForClassification(final BufferedImage image) {
+    final double ratio = CLASSIFIER_CONTENT / Math.max(image.getWidth(), image.getHeight());
+    final int w = Math.max(1, (int) (ratio * image.getWidth()));
+    final int h = Math.max(1, (int) (ratio * image.getHeight()));
     return centered(image, CLASSIFIER_CANVAS, w, h);
   }
 
   /** Помещает предмет на нейтральный фон без искажения пропорций. */
-  Cutout onWhite(BufferedImage input, Color color) {
-    double ratio = CARD_SIDE * PHOTO_FILL / Math.max(input.getWidth(), input.getHeight());
-    int w = Math.max(1, (int) Math.round(input.getWidth() * ratio));
-    int h = Math.max(1, (int) Math.round(input.getHeight() * ratio));
+  Cutout onWhite(final BufferedImage input, final Color color) {
+    final double ratio = CARD_SIDE * PHOTO_FILL / Math.max(input.getWidth(), input.getHeight());
+    final int w = Math.max(1, (int) Math.round(input.getWidth() * ratio));
+    final int h = Math.max(1, (int) Math.round(input.getHeight() * ratio));
     return new Cutout(centered(input, CARD_SIDE, w, h), color);
   }
 
   /** Центрирует предмет на белом холсте с полями для нужной модели или карточки. */
-  private static BufferedImage centered(BufferedImage image, int side, int w, int h) {
+  private static BufferedImage centered(
+      final BufferedImage image, final int side, final int w, final int h) {
     return ImageTensor.canvas(
         image, side, new Rectangle((side - w) / 2, (side - h) / 2, w, h), java.awt.Color.WHITE);
   }
 
   /** Строит изображение по маске U²-NetP с исходного или повторного прохода. */
-  Cutout apply(BufferedImage input, byte[] values) {
-    var matte = new BufferedImage(MATTE_SIDE, MATTE_SIDE, BufferedImage.TYPE_INT_RGB);
+  Cutout apply(final BufferedImage input, final byte[] values) {
+    final var matte = new BufferedImage(MATTE_SIDE, MATTE_SIDE, BufferedImage.TYPE_INT_RGB);
     int x0 = MATTE_SIDE, y0 = MATTE_SIDE, x1 = 0, y1 = 0, count = 0;
     for (int y = 0; y < MATTE_SIDE; y++) {
       for (int x = 0; x < MATTE_SIDE; x++) {
-        int value = values[y * MATTE_SIDE + x] & 255;
+        final int value = values[y * MATTE_SIDE + x] & 255;
         matte.setRGB(x, y, value * 0x010101);
         if (value > EDGE_ALPHA) {
           x0 = Math.min(x, x0);
@@ -145,40 +147,41 @@ class PhotoRenderingService {
     if (count < MIN_CUTOUT) {
       throw unclear();
     }
-    int w = input.getWidth(), h = input.getHeight();
-    var alpha = scale(matte, w, h);
-    var pixels = scale(input, w, h);
-    var votes = new int[Color.values().length];
+    final int w = input.getWidth(), h = input.getHeight();
+    final var alpha = scale(matte, w, h);
+    final var pixels = scale(input, w, h);
+    final var votes = new int[Color.values().length];
     for (int y = 0; y < h; y++) {
       for (int x = 0; x < w; x++) {
-        int a = alpha.getRGB(x, y) & 255;
-        int pixel = pixels.getRGB(x, y);
+        final int a = alpha.getRGB(x, y) & 255;
+        final int pixel = pixels.getRGB(x, y);
         if (a > OPAQUE && x % SAMPLE_STRIDE == 0 && y % SAMPLE_STRIDE == 0) {
           votes[nearest(pixel).ordinal()]++;
         }
         int rgb = 0;
         for (int shift = 0; shift < 24; shift += 8) {
-          int channel = (pixel >> shift) & 255;
+          final int channel = (pixel >> shift) & 255;
           rgb |= (255 - (255 - channel) * a / 255) << shift;
         }
         pixels.setRGB(x, y, rgb);
       }
     }
-    Color color =
+    final Color color =
         Collections.max(
             Arrays.asList(Color.values()), Comparator.comparingInt(c -> votes[c.ordinal()]));
-    int left = Math.max(0, x0 - 3) * w / MATTE_SIDE, top = Math.max(0, y0 - 3) * h / MATTE_SIDE;
-    int cw = Math.min(MATTE_SIDE, x1 + 4) * w / MATTE_SIDE - left;
-    int ch = Math.min(MATTE_SIDE, y1 + 4) * h / MATTE_SIDE - top;
-    var cutout = onWhite(pixels.getSubimage(left, top, cw, ch), color);
+    final int left = Math.max(0, x0 - 3) * w / MATTE_SIDE,
+        top = Math.max(0, y0 - 3) * h / MATTE_SIDE;
+    final int cw = Math.min(MATTE_SIDE, x1 + 4) * w / MATTE_SIDE - left;
+    final int ch = Math.min(MATTE_SIDE, y1 + 4) * h / MATTE_SIDE - top;
+    final var cutout = onWhite(pixels.getSubimage(left, top, cw, ch), color);
     return new Cutout(cutout.picture, color, values);
   }
 
   /** Сопоставляет оттенок, насыщенность и яркость с цветами справочника. */
-  private static Color nearest(int rgb) {
-    int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
-    float[] hsb = java.awt.Color.RGBtoHSB(r, g, b, null);
-    float h = hsb[0] * 360, s = hsb[1], v = hsb[2];
+  private static Color nearest(final int rgb) {
+    final int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+    final float[] hsb = java.awt.Color.RGBtoHSB(r, g, b, null);
+    final float h = hsb[0] * 360, s = hsb[1], v = hsb[2];
     if (v < .22 || (s < .16 && v < .32)) {
       return Color.BLACK;
     }

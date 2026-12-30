@@ -21,16 +21,17 @@ import ru.lookbook.service.SessionService;
 @Configuration
 public class BrowserSecurity {
   @Bean
-  SecurityWebFilterChain browser(ServerHttpSecurity http, SessionService sessions) {
+  SecurityWebFilterChain browser(final ServerHttpSecurity http, final SessionService sessions) {
     return http.securityContextRepository(
             new ServerSecurityContextRepository() {
               @Override
-              public Mono<Void> save(ServerWebExchange exchange, SecurityContext context) {
+              public Mono<Void> save(
+                  final ServerWebExchange exchange, final SecurityContext context) {
                 return Mono.empty();
               }
 
               @Override
-              public Mono<SecurityContext> load(ServerWebExchange exchange) {
+              public Mono<SecurityContext> load(final ServerWebExchange exchange) {
                 return exchange
                     .getSession()
                     .flatMap(sessions::current)
