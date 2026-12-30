@@ -12,17 +12,14 @@ import java.util.BitSet;
 import java.util.Collections;
 import java.util.Comparator;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 import ru.lookbook.dto.Catalog.Color;
 import ru.lookbook.dto.Catalog.Kind;
 import ru.lookbook.dto.Dto;
+import ru.lookbook.dto.ImageFailure;
 import ru.lookbook.dto.PhotoRecipe.Action;
 import ru.lookbook.dto.PhotoRecipe.Step;
 
 /** Выполняет разрешённые команды над текущим снимком, не загружая модели при повторе. */
-@Service
 @RequiredArgsConstructor
 class PhotoRenderingService {
   private static final int CLASSIFIER_CANVAS = 300,
@@ -207,9 +204,8 @@ class PhotoRenderingService {
   }
 
   /** Возвращает понятное пользователю сообщение о неразличимом объекте. */
-  ResponseStatusException unclear() {
-    return new ResponseStatusException(
-        HttpStatus.UNPROCESSABLE_ENTITY,
-        "Не удалось выделить вещь. Снимите её целиком на контрастном однотонном фоне.");
+  ImageFailure unclear() {
+    return new ImageFailure(
+        false, "Не удалось выделить вещь. Снимите её целиком на контрастном однотонном фоне.");
   }
 }

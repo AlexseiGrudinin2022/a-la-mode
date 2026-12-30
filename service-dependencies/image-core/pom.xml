@@ -9,6 +9,6 @@
   </parent>
   <artifactId>image-core</artifactId>
   <dependencies>
-    <dependency><groupId>ru.lookbook</groupId><artifactId>ai-api</artifactId></dependency>
+    <dependency><groupId>ru.lookbook</groupId><artifactId>domain-types</artifactId></dependency>
   </dependencies>
 </project>

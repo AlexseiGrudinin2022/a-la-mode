@@ -12,9 +12,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 import ru.lookbook.dto.Catalog.Color;
 import ru.lookbook.dto.Catalog.Group;
 import ru.lookbook.dto.Catalog.Kind;
@@ -135,8 +133,8 @@ class PhotoAnalysisService {
     Cutout part;
     try {
       part = cut(models, isolated);
-    } catch (ResponseStatusException ex) {
-      if (ex.getStatusCode() != HttpStatus.UNPROCESSABLE_ENTITY) {
+    } catch (ru.lookbook.dto.ImageFailure ex) {
+      if (ex.isMalformed()) {
         throw ex;
       }
       part = render.onWhite(isolated, render.foregroundColor(isolated));

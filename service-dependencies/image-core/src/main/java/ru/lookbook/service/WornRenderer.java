@@ -3,11 +3,9 @@ package ru.lookbook.service;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.BitSet;
-import org.springframework.stereotype.Service;
 import ru.lookbook.dto.Dto.Projection;
 
 /** Переносит контур одежды на карточку, сохраняя координаты кисти. */
-@Service
 class WornRenderer {
   private static final int N = ru.lookbook.dto.PhotoRecipe.REGION_SIDE;
   private static final double GARMENT_FILL = .82;

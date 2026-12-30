@@ -20,6 +20,10 @@ public class ApiErrors {
   @ExceptionHandler(Exception.class)
   public ProblemDetail handle(Exception error) {
     return switch (error) {
+      case ru.lookbook.dto.ImageFailure ex ->
+          ProblemDetail.forStatusAndDetail(
+              ex.isMalformed() ? HttpStatus.BAD_REQUEST : HttpStatus.UNPROCESSABLE_ENTITY,
+              ex.getMessage());
       case ResponseStatusException ex -> ex.getBody();
       case DataBufferLimitException ex ->
           ProblemDetail.forStatusAndDetail(

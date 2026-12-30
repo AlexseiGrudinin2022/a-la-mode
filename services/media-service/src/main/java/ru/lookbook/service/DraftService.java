@@ -14,6 +14,15 @@ import org.springframework.web.server.ResponseStatusException;
 public class DraftService {
   static final int CAPACITY = 128;
   private static final Duration TTL = Duration.ofMinutes(30);
+  private final java.time.Clock clock;
+
+  public DraftService() {
+    this(java.time.Clock.systemUTC());
+  }
+
+  DraftService(java.time.Clock clock) {
+    this.clock = clock;
+  }
 
   /** Снимок владельца со сроком хранения. */
   private record Draft(long owner, byte[] data, Instant expires) {}
@@ -27,7 +36,7 @@ public class DraftService {
     if (drafts.size() >= CAPACITY && !drafts.containsKey(id)) {
       drafts.pollFirstEntry();
     }
-    drafts.putLast(id, new Draft(owner, data, Instant.now().plus(TTL)));
+    drafts.putLast(id, new Draft(owner, data, clock.instant().plus(TTL)));
   }
 
   /**
@@ -49,7 +58,7 @@ public class DraftService {
 
   /** Удаляет записи с истёкшим сроком хранения. */
   private void purge() {
-    var now = Instant.now();
+    var now = clock.instant();
     drafts.values().removeIf(d -> !d.expires.isAfter(now));
   }
 }

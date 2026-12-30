@@ -37,8 +37,17 @@ def signature(items):
                                      sort_keys=True).encode()).hexdigest()
 
 
+def require_qa():
+    assert "alamode-qa-api-gateway-1" in compose("ps", "--format", "{{.Name}}")
+    config = json.loads(compose("config", "--format", "json"))
+    assert any(port["published"] == "18080" for port in config["services"]["nginx"]["ports"])
+    for component in ("db", "minio"):
+        assert any("/db/alamode-qa/v2/" in v["source"].replace(chr(92), "/")
+                   for v in config["services"][component]["volumes"])
+
+
 def check():
-    assert "alamode-qa" in compose("ps", "--format", "{{.Name}}")
+    require_qa()
     user = Client()
     owner = user.enter()["id"]
     single = (DEMO / "02.png").read_bytes()

@@ -6,12 +6,9 @@ import java.util.List;
 import java.util.Locale;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
+import ru.lookbook.dto.ImageFailure;
 
 /** Единая проверка размеров и прореживание пикселей по обе стороны REST. */
-@Service
 class PhotoDecoder {
   private static final int MIN_SIDE = 64, MAX_PIXELS = 16_000_000, DECODE_SIDE = 1200;
 
@@ -40,8 +37,8 @@ class PhotoDecoder {
     } catch (javax.imageio.IIOException ignored) {
       // Скрываем детали ошибки декодирования от клиента.
     }
-    throw new ResponseStatusException(
-        HttpStatus.BAD_REQUEST,
+    throw new ImageFailure(
+        true,
         "Нужен снимок JPEG или PNG, от %d пикселей до %d Мп."
             .formatted(MIN_SIDE, MAX_PIXELS / 1_000_000));
   }

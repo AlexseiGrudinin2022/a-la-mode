@@ -25,6 +25,7 @@
       <dependency><groupId>ru.lookbook</groupId><artifactId>http-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>ru.lookbook</groupId><artifactId>ai-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>ru.lookbook</groupId><artifactId>image-core</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>ru.lookbook</groupId><artifactId>domain-types</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>ru.lookbook</groupId><artifactId>security-starter</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>ru.lookbook</groupId><artifactId>observability-starter</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>ru.lookbook</groupId><artifactId>web-starter</artifactId><version>${project.version}</version></dependency>

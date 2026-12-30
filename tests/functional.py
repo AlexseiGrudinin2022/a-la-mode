@@ -54,6 +54,8 @@ def compare():
     admin, user, other = Client(), Client(), Client()
     user.call("config", status=401)
     assert admin.enter(True)["role"] == "ADMIN"
+    schema = admin.call("openapi")
+    assert "/api/items" in schema["paths"] and all(p.startswith("/api/") for p in schema["paths"])
     account = user.enter()
     other.enter()
     assert account["role"] == "VISITOR"
@@ -111,6 +113,8 @@ def compare():
     garment, photo = "items/" + str(a["id"]), "photos/" + a["photoId"]
     assert user.call(garment + "/favorite?value=true", "PUT")["favorite"]
     old = user.call(photo + "?view=PHOTO")
+    other.http.headers.update({"X-Owner": str(account["id"]), "X-Role": "ADMIN"})
+    other.call("admin/users", status=403)
     other.call(photo, status=404)
     draft = user.upload("previews/retouch", (DEMO / "03.png").read_bytes())
     user.call(garment, "PUT", dict(edit, draft=draft["draft"]))
