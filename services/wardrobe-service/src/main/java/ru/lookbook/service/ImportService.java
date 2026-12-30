@@ -25,6 +25,7 @@ import ru.platform.Peer;
 @RequiredArgsConstructor
 @lombok.extern.slf4j.Slf4j
 class ImportService {
+  private static final int RECOVERY_BATCH_SIZE = 8;
   private final OperationRepository operations;
   private final GarmentRepository garments;
   private final TransactionalOperator tx;
@@ -122,9 +123,10 @@ class ImportService {
                     .as(tx::transactional));
   }
 
-  @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 20000)
+  @org.springframework.scheduling.annotation.Scheduled(
+      fixedDelayString = "${wardrobe.recovery-delay:20s}")
   Mono<Void> recover() {
-    return Flux.defer(operations::pending)
+    return Flux.defer(() -> operations.pending(RECOVERY_BATCH_SIZE))
         .collectList()
         .flatMapIterable(list -> list)
         .concatMap(

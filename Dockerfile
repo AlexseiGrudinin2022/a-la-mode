@@ -12,8 +12,9 @@ RUN cd services/weather-service && java build-tools/ClimateGrid.java && javac -d
 COPY pom.xml .
 COPY service-dependencies service-dependencies
 COPY --exclude=**/models services services
+# Maven 3.9 сам читает MAVEN_ARGS из окружения шага сборки.
 ARG MAVEN_ARGS="clean verify"
-RUN --mount=type=cache,target=/root/.m2,sharing=locked mvn -B -ntp $MAVEN_ARGS
+RUN --mount=type=cache,target=/root/.m2,sharing=locked mvn -B -ntp
 
 FROM eclipse-temurin:21-jre AS runtime
 WORKDIR /app

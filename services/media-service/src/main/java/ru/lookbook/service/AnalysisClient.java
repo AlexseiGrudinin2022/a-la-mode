@@ -31,7 +31,7 @@ class AnalysisClient implements AnalysisPort {
     return peer.post("ai-service", "/internal/v1/analyses", 0, form.build(), Analysis.class)
         .map(
             result -> {
-              if (!"alamode-onnx-1".equals(result.getModelSet())
+              if (!PhotoRecipe.MODEL_SET.equals(result.getModelSet())
                   || result.getVersion() != PhotoRecipe.VERSION
                   || result.getWidth() != width
                   || result.getHeight() != height

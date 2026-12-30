@@ -6,11 +6,12 @@ import org.springframework.r2dbc.core.DatabaseClient;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-/** Аренда получается одним SQL-запросом. После 12 неудач запись ждёт ручного повтора. */
+/** Аренда получается одним SQL-запросом. После исчерпания попыток нужен ручной повтор. */
 @lombok.RequiredArgsConstructor
 final class SqlJournal implements Journal {
   private final DatabaseClient db;
   private final ObjectMapper json;
+  private final JournalSettings settings;
 
   @Override
   @lombok.SneakyThrows
@@ -35,26 +36,33 @@ final class SqlJournal implements Journal {
   public Flux<Lease> claim() {
     return db.sql(
             """
- UPDATE outbox SET due=now()+interval '60 seconds',lease=gen_random_uuid()
+ UPDATE outbox SET due=now()+:lease * interval '1 millisecond',lease=gen_random_uuid()
  WHERE id IN (SELECT id FROM outbox o WHERE due<=now() AND NOT dead
    AND NOT EXISTS(SELECT 1 FROM outbox p WHERE (p.aggregate,p.target)=(o.aggregate,o.target)
    AND p.version<o.version)
-   ORDER BY due LIMIT 16 FOR UPDATE SKIP LOCKED)
+   ORDER BY due LIMIT :batch FOR UPDATE SKIP LOCKED)
  RETURNING payload,lease
 """)
+        .bind("lease", settings.lease().toMillis())
+        .bind("batch", settings.batchSize())
         .map(r -> new Lease(decode(r.get("payload", String.class)), r.get("lease", UUID.class)))
         .all();
   }
 
   @Override
   public Mono<Void> settle(Lease l, boolean success) {
-    return db.sql(
-            success
-                ? "DELETE FROM outbox WHERE id=:i AND lease=:l"
-                : """
-                 UPDATE outbox SET lease=NULL,attempts=attempts+1,dead=attempts>=11,
-                 due=now()+least(300,power(2,attempts))*interval '1 second' WHERE id=:i AND lease=:l
-                """)
+    var statement =
+        success
+            ? db.sql("DELETE FROM outbox WHERE id=:i AND lease=:l")
+            : db.sql(
+                    """
+                    UPDATE outbox SET lease=NULL,attempts=attempts+1,dead=attempts+1>=:maximum,
+                      due=now()+least(:backoff,power(2,attempts))*interval '1 second'
+                    WHERE id=:i AND lease=:l
+                    """)
+                .bind("maximum", settings.maxAttempts())
+                .bind("backoff", settings.maxBackoff().toSeconds());
+    return statement
         .bind("i", l.event().eventId())
         .bind("l", l.token())
         .fetch()

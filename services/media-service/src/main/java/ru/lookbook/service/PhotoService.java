@@ -32,8 +32,9 @@ public class PhotoService {
   private final FlatTemplateService templates;
   private final PhotoDecoder decoder;
   private final MeterRegistry metrics;
-  private final Scheduler cpu = Schedulers.newBoundedElastic(2, 8, "render");
-  private final java.util.concurrent.Semaphore slots = new java.util.concurrent.Semaphore(8);
+  private static final int RENDER_THREADS = 2, CAPACITY = 8;
+  private final Scheduler cpu = Schedulers.newBoundedElastic(RENDER_THREADS, CAPACITY, "render");
+  private final java.util.concurrent.Semaphore slots = new java.util.concurrent.Semaphore(CAPACITY);
 
   @jakarta.annotation.PreDestroy
   void close() {

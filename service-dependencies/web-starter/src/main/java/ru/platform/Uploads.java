@@ -8,7 +8,7 @@ import reactor.core.publisher.Mono;
 @lombok.experimental.UtilityClass
 public class Uploads {
   public Mono<byte[]> bytes(Part part) {
-    return DataBufferUtils.join(part.content(), 12 * 1024 * 1024)
+    return DataBufferUtils.join(part.content(), ru.lookbook.config.Limits.PHOTO_BYTES)
         .map(
             buffer -> {
               try {

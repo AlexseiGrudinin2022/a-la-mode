@@ -20,7 +20,7 @@ import ru.lookbook.dto.Catalog.Style;
 public final class Dto {
 
   /** Открытые данные пользователя без пароля и его хеша. */
-  public record Account(long id, String login, Role role) {}
+  public record Account(long id, String login, Role role, boolean primary) {}
 
   /** Логин и пароль для входа или создания учётной записи. */
   public record Credentials(String login, String password) {}

@@ -65,11 +65,15 @@ def check():
     assert user.call("items?demo=false")["total"] == 1
     photo = "photos/" + a["photoId"]
     raw = user.call(photo)
+    climate = user.call("config")["normal"]
+    assert climate and climate["source"] == "NORMAL"
     try:
         compose("stop", "ai-service", "weather-service")
         compose("restart", "media-service")
         compose("up", "--no-build", "-d", "--wait", "media-service")
-        assert user.call("config")["normal"]
+        cached = user.call("config")["normal"]
+        # At a local hour boundary the previous climate snapshot may already have expired.
+        assert cached is None or cached == climate
         eventually(lambda: user.http.get("http://127.0.0.1:18080/api/" + photo, timeout=5).content == raw)
         for image, initial in [(single, one), (data, pieces)]:
             repeated = split(user, image)
@@ -93,9 +97,15 @@ def check():
         assert user.call("items?demo=false")["total"] == 0
         assert int(db(f"SELECT count(*) FROM wardrobe.outbox WHERE payload::json->>'ownerId'='{owner}'")) >= 1
         compose("restart", "wardrobe-service")
+        compose("up", "--no-build", "--no-deps", "-d", "--wait", "wardrobe-service")
+        # A cold wardrobe cannot invent a temperature while the weather service is down.
+        cold = user.call("config")
+        assert cold["normal"] is None and cold["season"]
+        print("Cold start without weather OK")
     finally:
         compose("up", "-d", "--no-build", "--wait", "wardrobe-service", "media-service", "weather-service", "ai-service")
     eventually(lambda: db(f"SELECT count(*) FROM wardrobe.outbox WHERE payload::json->>'ownerId'='{owner}'") == "0")
+    eventually(lambda: user.call("config")["normal"] is not None)
     user.call(photo, status=404)
     assert db(f"SELECT count(*) FROM media.inbox WHERE aggregate={a['id']}") == "1"
     eventually(lambda: db(f"SELECT count(*) FROM media.stored_files WHERE owner_id={owner} AND object_key LIKE '%/photos/%'") == "0")

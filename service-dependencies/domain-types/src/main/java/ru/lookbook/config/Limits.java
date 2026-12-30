@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 /** Ограничения входных данных, общие для валидации HTTP-запросов и бизнес-правил. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class Limits {
+  public static final int PHOTO_BYTES = 12 * 1024 * 1024;
   public static final int PAGE_SIZE = 100;
 
   public static final int LOGIN_MIN = 3, LOGIN_MAX = 40;

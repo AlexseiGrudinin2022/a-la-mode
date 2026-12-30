@@ -17,12 +17,14 @@ import reactor.core.publisher.Mono;
 public final class Peer {
   private final WebClient client;
   private final ServiceTokens tokens;
+  private final int port;
+  private final Duration requestTimeout;
 
   public WebClient.RequestBodySpec request(
       String service, HttpMethod method, String path, long owner, String role) {
     return client
         .method(method)
-        .uri(java.net.URI.create("http://" + service + ":8080" + path))
+        .uri(java.net.URI.create("http://" + service + ":" + port + path))
         .headers(h -> h.setBearerAuth(tokens.issue(service, owner, role)));
   }
 
@@ -38,7 +40,7 @@ public final class Peer {
     return request
         .retrieve()
         .bodyToMono(type)
-        .timeout(Duration.ofSeconds(85))
+        .timeout(requestTimeout)
         .onErrorMap(
             WebClientResponseException.class,
             e -> {

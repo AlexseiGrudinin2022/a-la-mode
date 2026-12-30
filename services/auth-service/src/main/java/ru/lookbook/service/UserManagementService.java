@@ -19,6 +19,7 @@ import ru.platform.Peer;
 @Service
 @RequiredArgsConstructor
 public class UserManagementService {
+  private static final String PRIMARY_LOGIN = "admin";
   private static final Pattern NAME =
       Pattern.compile("[a-zа-яё0-9._-]{%d,%d}".formatted(Limits.LOGIN_MIN, Limits.LOGIN_MAX));
   private final AccountRepository accounts;
@@ -30,7 +31,8 @@ public class UserManagementService {
   private String password;
 
   private Dto.Account dto(Account account) {
-    return new Dto.Account(account.id(), account.login(), account.role());
+    return new Dto.Account(
+        account.id(), account.login(), account.role(), PRIMARY_LOGIN.equals(account.login()));
   }
 
   private Mono<Account> add(String login, String secret, Role role) {
@@ -41,8 +43,8 @@ public class UserManagementService {
 
   private Mono<Void> ensureAdmin() {
     return accounts
-        .byLogin("admin")
-        .switchIfEmpty(Mono.defer(() -> add("admin", password, Role.ADMIN)))
+        .byLogin(PRIMARY_LOGIN)
+        .switchIfEmpty(Mono.defer(() -> add(PRIMARY_LOGIN, password, Role.ADMIN)))
         .then();
   }
 
@@ -97,15 +99,18 @@ public class UserManagementService {
   }
 
   public Mono<Dto.Account> role(long owner, long id, Role role) {
-    if (owner == id || id == 1) {
-      throw new ResponseStatusException(
-          HttpStatus.CONFLICT, "Нельзя менять свою роль или роль основного администратора.");
-    }
     return accounts
-        .role(id, role)
-        .map(this::dto)
-        .switchIfEmpty(
-            Mono.error(
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Пользователь не найден.")));
+        .byId(id)
+        .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND)))
+        .flatMap(
+            account -> {
+              if (owner == id || PRIMARY_LOGIN.equals(account.login())) {
+                return Mono.error(
+                    new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Нельзя менять свою роль или роль основного администратора."));
+              }
+              return accounts.role(id, role).map(this::dto);
+            });
   }
 }

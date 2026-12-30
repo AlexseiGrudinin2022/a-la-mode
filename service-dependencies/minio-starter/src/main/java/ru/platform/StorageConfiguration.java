@@ -1,6 +1,6 @@
 package ru.platform;
 
-import io.minio.MinioClient;
+import io.minio.MinioAsyncClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -12,7 +12,7 @@ import ru.lookbook.repository.ObjectRepository;
 
 /** Автоконфигурация minio-starter. */
 @AutoConfiguration
-@ConditionalOnClass(MinioClient.class)
+@ConditionalOnClass(MinioAsyncClient.class)
 @ConditionalOnProperty(name = "platform.minio.enabled", matchIfMissing = true)
 public class StorageConfiguration {
   @Bean
@@ -21,8 +21,7 @@ public class StorageConfiguration {
       @Value("${storage.endpoint}") String endpoint,
       @Value("${storage.user}") String user,
       @Value("${storage.password}") String password,
-      @Value("${storage.bucket}") String bucket)
-      throws Exception {
+      @Value("${storage.bucket}") String bucket) {
     return new MinioObjectRepository(endpoint, user, password, bucket);
   }
 }

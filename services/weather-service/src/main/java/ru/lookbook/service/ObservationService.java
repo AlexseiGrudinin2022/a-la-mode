@@ -1,118 +1,120 @@
 package ru.lookbook.service;
 
-import jakarta.annotation.PreDestroy;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.SequencedMap;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import lombok.RequiredArgsConstructor;
+import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Mono;
 import ru.lookbook.config.Limits;
+import ru.lookbook.config.WeatherSettings;
 
-/** Объединяет одновременные запросы погоды к одной точке и ограничивает нагрузку на Яндекс. */
-@RequiredArgsConstructor
+/** Один запрос на точку, обновление в начале местного часа и короткий кэш отказа. */
 @Service
 class ObservationService {
   static final String NORMAL = "NORMAL";
-  private static final String API = "YANDEX_API", PAGE = "YANDEX_PAGE";
-  static final int CAPACITY = 256;
-  private static final int MAX_REQUESTS = 4, TIMEOUT_SECONDS = 7;
-  private static final long RETRY_MS = TimeUnit.SECONDS.toMillis(30),
-      TTL_MS = TimeUnit.HOURS.toMillis(1);
-
+  private static final String API = "YANDEX_API", PAGE = "YANDEX_PAGE", BACKUP = "OPEN_METEO";
   private final YandexPageService page;
   private final YandexApiService api;
+  private final OpenMeteoService backup;
   private final Clock clock;
-  private final ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor();
-  private final Semaphore permits = new Semaphore(MAX_REQUESTS);
+  private final WeatherSettings settings;
+  private final Semaphore permits;
+  private final SequencedMap<Coordinates, Entry> cache = new LinkedHashMap<>();
 
-  /** Округлённые координаты для объединения погодных запросов. */
-  private record Coordinates(double lat, double lon) {}
-
-  /** Наблюдение с источником и временем получения. */
-  record Sample(Integer temperature, String source, long at) {}
-
-  private final SequencedMap<Coordinates, CompletableFuture<Sample>> cache = new LinkedHashMap<>();
-
-  /** Завершает работу исполнителя виртуальных потоков. */
-  @PreDestroy
-  void close() {
-    pool.shutdownNow();
+  ObservationService(
+      YandexPageService page,
+      YandexApiService api,
+      OpenMeteoService backup,
+      Clock clock,
+      WeatherSettings settings) {
+    this.page = page;
+    this.api = api;
+    this.backup = backup;
+    this.clock = clock;
+    this.settings = settings;
+    permits = new Semaphore(settings.getConcurrency());
   }
 
-  /** Проверяет наличие ключа API. */
+  /** Координаты после округления до сотых долей градуса. */
+  private record Coordinates(double lat, double lon) {}
+
+  /** Ответ поставщика с моментом получения или признак отсутствия данных. */
+  record Sample(Integer temperature, String source, long at) {}
+
+  /** До завершения цепочки все подписчики разделяют один запрос. */
+  private static final class Entry {
+    private final Mono<Sample> result;
+    private volatile Sample sample;
+
+    Entry(Mono<Sample> source) {
+      result = source.doOnNext(value -> sample = value).cache();
+    }
+  }
+
   boolean configured() {
     return api.configured();
   }
 
-  /** Помечает отсутствие наблюдения для короткого повторного интервала. */
   private Sample unavailable() {
     return new Sample(null, NORMAL, clock.millis());
   }
 
-  /** Выбирает источник по наличию ключа и проверяет полученную температуру. */
-  private Sample read(Coordinates point) {
-    if (!permits.tryAcquire()) {
-      return unavailable();
-    }
-    try {
-      int temperature =
-          api.configured() ? api.read(point.lat, point.lon) : page.read(point.lat, point.lon);
-      if (temperature < Limits.TEMP_MIN || temperature > Limits.TEMP_MAX) {
-        return unavailable();
-      }
-      return new Sample(temperature, api.configured() ? API : PAGE, clock.millis());
-    } catch (InterruptedException ex) {
-      Thread.currentThread().interrupt();
-      return unavailable();
-    } catch (Exception ex) {
-      return unavailable();
-    } finally {
-      permits.release();
-    }
+  private Mono<Sample> attempt(String source, Supplier<Mono<Integer>> request) {
+    return Mono.defer(request)
+        .timeout(settings.getRequestTimeout())
+        .filter(t -> t >= Limits.TEMP_MIN && t <= Limits.TEMP_MAX)
+        .map(t -> new Sample(t, source, clock.millis()))
+        .onErrorResume(Exception.class, error -> Mono.empty());
   }
 
-  /** Объединяет параллельные запросы и обновляет показания с началом нового местного часа. */
-  private synchronized CompletableFuture<Sample> request(Coordinates point, ZoneId zone) {
-    var instant = clock.instant();
-    long now = instant.toEpochMilli();
-    long hourStart = instant.atZone(zone).truncatedTo(ChronoUnit.HOURS).toInstant().toEpochMilli();
+  private Mono<Sample> read(Coordinates p) {
+    if (!permits.tryAcquire()) {
+      return Mono.just(unavailable());
+    }
+    Mono<Sample> primary = configured() ? attempt(API, () -> api.read(p.lat, p.lon)) : Mono.empty();
+    return primary
+        .switchIfEmpty(attempt(PAGE, () -> page.read(p.lat, p.lon)))
+        .switchIfEmpty(
+            settings.isBackupEnabled()
+                ? attempt(BACKUP, () -> backup.read(p.lat, p.lon))
+                : Mono.empty())
+        .switchIfEmpty(Mono.fromSupplier(this::unavailable))
+        .doFinally(signal -> permits.release());
+  }
+
+  /** Под блокировкой только обновление карты, сетевые запросы выполняются после выхода. */
+  private synchronized Mono<Sample> request(Coordinates point, ZoneId zone) {
+    var now = clock.instant();
+    var start = now.atZone(zone).truncatedTo(ChronoUnit.HOURS).toInstant().toEpochMilli();
     cache
         .entrySet()
         .removeIf(
-            entry -> {
-              var sample = entry.getValue().getNow(null);
-              return sample != null
-                  && (now - sample.at >= (sample.temperature == null ? RETRY_MS : TTL_MS)
-                      || entry.getKey().equals(point) && sample.at < hourStart);
+            pair -> {
+              var sample = pair.getValue().sample;
+              if (sample == null) {
+                return false;
+              }
+              var ttl = sample.temperature == null ? settings.getRetryDelay() : Duration.ofHours(1);
+              return sample.at + ttl.toMillis() <= now.toEpochMilli()
+                  || pair.getKey().equals(point) && sample.at < start;
             });
-    if (cache.size() >= CAPACITY && !cache.containsKey(point)) {
+    if (cache.size() >= settings.getCacheEntries() && !cache.containsKey(point)) {
       cache.pollFirstEntry();
     }
-    return cache.computeIfAbsent(point, k -> CompletableFuture.supplyAsync(() -> read(k), pool));
+    return cache.computeIfAbsent(point, k -> new Entry(Mono.defer(() -> read(k)))).result;
   }
 
-  /** Ожидает наблюдение в пределах тайм-аута и при сбое разрешает переход к норме. */
-  Sample current(LocationService.Point p) {
-    try {
-      return request(
-              new Coordinates(
-                  LocationService.round(p.latitude()), LocationService.round(p.longitude())),
-              p.zone())
-          .get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-    } catch (InterruptedException ex) {
-      Thread.currentThread().interrupt();
-      return unavailable();
-    } catch (ExecutionException | TimeoutException ex) {
-      return unavailable();
-    }
+  Mono<Sample> current(LocationService.Point p) {
+    return Mono.defer(
+        () ->
+            request(
+                new Coordinates(
+                    LocationService.round(p.latitude()), LocationService.round(p.longitude())),
+                p.zone()));
   }
 }

@@ -187,13 +187,13 @@ function App({ user, logout }: { user: Account; logout: () => Promise<void> }) {
         if (
           next.revision !== cfg.revision ||
           next.folderVersion !== cfg.folderVersion ||
-          next.normal.date !== cfg.normal.date
+          next.normal?.date !== cfg.normal?.date
         ) {
           const updated = await load(demo)
           if (!active) return
           configure(next)
           setData(updated)
-          if (cfg.city !== next.city || next.normal.date !== cfg.normal.date) setRemembered(undefined)
+          if (cfg.city !== next.city || next.normal?.date !== cfg.normal?.date) setRemembered(undefined)
           reset((k) => k + 1)
         }
       } catch {

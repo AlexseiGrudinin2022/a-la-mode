@@ -1,7 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { followWeather } from './weatherRefresh'
+import { followWeather, forCity } from './weatherRefresh'
 
 describe('Обновление погоды', () => {
+  it('использует норму выбранного города и не подменяет геопозицию последним городом', () => {
+    const last = { city: 'Санкт-Петербург, Россия', average: -5 }
+    const normal = { city: 'Москва, Россия', average: -7 }
+    expect(forCity(' москва ', last, normal)).toBe(normal)
+    expect(forCity('Омск', last, normal)).toBeUndefined()
+    expect(forCity('', last, normal)).toBeUndefined()
+    expect(forCity('Санкт-Петербург', last, null)).toBe(last)
+  })
+
   beforeEach(() => {
     vi.useFakeTimers()
     vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false }))

@@ -5,13 +5,14 @@ x-app: &app
     db:
       condition: service_healthy
   healthcheck:
-    test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/8080 && printf \"GET /api/health HTTP/1.0\\r\\n\\r\\n\" >&3 && head -1 <&3 | grep -q 200'"]
+    test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/${SERVICE_PORT:-8080} && printf \"GET /api/health HTTP/1.0\\r\\n\\r\\n\" >&3 && head -1 <&3 | grep -q 200'"]
     interval: 5s
     timeout: 4s
     retries: 45
   restart: unless-stopped
 
 x-env: &env
+  SERVER_PORT: ${SERVICE_PORT:-8080}
   SPRING_CONFIG_IMPORT: configtree:/run/shared/
   SPRINGDOC_PATHS_TO_MATCH: /api/**
   SPRING_WEBFLUX_MULTIPART_MAX_DISK_USAGE_PER_PART: 12MB
@@ -196,6 +197,9 @@ services:
       - ./db/${COMPOSE_PROJECT_NAME}/v2/keys/shared:/run/shared:ro
     environment:
       <<: *env
+      WEATHER_BACKUP_ENABLED: ${OPEN_METEO_ENABLED:-true}
+      WEATHER_REQUEST_TIMEOUT: ${WEATHER_REQUEST_TIMEOUT:-5s}
+      WEATHER_RETRY_DELAY: ${WEATHER_RETRY_DELAY:-30s}
       YANDEX_WEATHER_KEY: ${YANDEX_WEATHER_KEY:-}
   ai-service:
     <<: *app
@@ -230,8 +234,9 @@ services:
           path: ./frontend
     environment:
       APP_DOMAIN: ${APP_DOMAIN:-lika.mistress}
+      SERVER_PORT: ${SERVICE_PORT:-8080}
       CLIENT_CHANNEL: ${CHANNEL:-develop}
-      NGINX_ENVSUBST_FILTER: "^(APP_DOMAIN|CLIENT_CHANNEL)$"
+      NGINX_ENVSUBST_FILTER: "^(APP_DOMAIN|CLIENT_CHANNEL|SERVER_PORT)$"
     depends_on:
       api-gateway:
         condition: service_healthy
