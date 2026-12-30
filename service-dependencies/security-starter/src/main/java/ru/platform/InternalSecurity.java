@@ -50,7 +50,7 @@ public class InternalSecurity {
                     .hasRole("ADMIN")
                     .pathMatchers("/api/**")
                     .hasAnyRole("VISITOR", "ADMIN")
-                    .pathMatchers("/internal/v1/similarities")
+                    .pathMatchers("/internal/v1/similarities", "/internal/v1/ozon/search")
                     .hasAuthority("FROM_shopping-service")
                     .pathMatchers("/internal/v1/analyses")
                     .hasAuthority("FROM_media-service")

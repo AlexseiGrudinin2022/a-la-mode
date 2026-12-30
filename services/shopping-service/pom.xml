@@ -14,7 +14,6 @@
     <dependency><groupId>ru.lookbook</groupId><artifactId>shopping-api</artifactId></dependency>
     <dependency><groupId>ru.lookbook</groupId><artifactId>outfit-api</artifactId></dependency>
     <dependency><groupId>ru.lookbook</groupId><artifactId>ai-api</artifactId></dependency>
-    <dependency><groupId>org.jsoup</groupId><artifactId>jsoup</artifactId><version>1.24.1</version></dependency>
   </dependencies>
   <build>
     <finalName>app</finalName>

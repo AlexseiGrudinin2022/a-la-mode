@@ -1,0 +1,118 @@
+package ru.lookbook.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import org.junit.jupiter.api.Test;
+import ru.lookbook.dto.Dto.Listing;
+
+/** Проверка данных источников Ozon. Адреса и цены синтетические. */
+class OzonDecoderTest {
+  private final ObjectMapper json = new ObjectMapper();
+  private final OzonDecoder decoder = new OzonDecoder(json);
+
+  @Test
+  void filtersUnavailableAndExternalUrlsAndTracksReplacement() throws IOException {
+    final var rows =
+        json.readTree(
+            """
+            [
+              {"status":"ok","title":"Свитер","url":"https://www.ozon.ru/product/a-11/?ad=1",
+              "isAvailable":true,"priceWithoutCard":2300,"rating":4.8,"currency":"RUB"},
+              {"status":"ok","title":"Свитер","url":"https://ozon.ru.evil.invalid/product/12/",
+              "isAvailable":true,"priceWithoutCard":2000,"currency":"RUB"},
+              {"status":"ok","title":"Свитер","url":"/product/13/",
+              "isAvailable":false,"priceWithoutCard":1800,"currency":"RUB"},
+              {"status":"ok","title":"Свитер","url":"/product/14/",
+              "isAvailable":true,"unitsLeft":0,"priceWithoutCard":1800,"currency":"RUB"},
+              {"status":"removed","title":"Свитер","url":"/product/15/",
+              "isAvailable":true,"priceWithoutCard":1800,"currency":"RUB"}
+            ]
+            """);
+    assertThat(decoder.fromFeed(rows))
+        .containsExactly(new Listing("Свитер", "https://www.ozon.ru/product/11/", 2300, 4.8));
+    ((com.fasterxml.jackson.databind.node.ObjectNode) rows.get(0)).put("isAvailable", false);
+    ((com.fasterxml.jackson.databind.node.ObjectNode) rows.get(2)).put("isAvailable", true);
+    assertThat(decoder.fromFeed(rows))
+        .extracting(Listing::url)
+        .containsExactly("https://www.ozon.ru/product/13/");
+  }
+
+  @Test
+  void parsesAvailableResultsWithoutInventingStockOrRating() {
+    final var items =
+        decoder.fromPage(
+            """
+<script type="application/ld+json">{"@type":"ItemList","itemListElement":[
+{"item":{"@type":"Product","name":"Свитер","url":"/product/19/","offers":{
+"availability":"https://schema.org/InStock","price":"3000","priceCurrency":"RUB"}}},
+{"item":{"@type":"Product","name":"Нет в наличии","url":"/product/20/","offers":{
+"availability":"https://schema.org/OutOfStock","price":"200","priceCurrency":"RUB"}}}
+]}</script>
+<div data-index="1"><a href="/product/bini-25/"><img alt="Шапка бини"></a>1 200 ₽ В корзину</div>
+<div data-index="2"><a href="/product/bini-26/"><img alt="Шапка"></a>200 ₽ Нет в наличии</div>
+""");
+    assertThat(items).extracting(Listing::price).containsExactly(3000, 1200);
+    assertThat(items).allMatch(l -> l.rating() == null);
+    assertThat(decoder.fromPage("<html>Проверка доступа</html>")).isEmpty();
+  }
+
+  @Test
+  void acceptsVisibleStockButNeverInfersAvailabilityFromDeliveryDay() {
+    final var items = decoder.fromPage("""
+        <div data-index="1"><a href="/product/a-31/"><img alt="Свитер"></a>
+          2 563 ₽ 81 ед осталось 4.9 3 458 отзывов 5 января</div>
+        <div data-index="2"><a href="/product/32/"><img alt="Жилет"></a>200 ₽ 5 января</div>
+        <div data-index="3"><a href="/product/33/"><img alt="Шарф"></a>200 ₽ 0 шт осталось В корзину</div>
+        <div data-index="4"><a href="/product/34/"><img alt="Свитер"></a>200 ₽ 1 ед осталось Распродан</div>
+        """);
+    assertThat(items).containsExactly(new Listing("Свитер", "https://www.ozon.ru/product/31/", 2563, 4.9));
+  }
+
+  @Test
+  void usesTheRegularPriceAndRoundsKopecksUp() {
+    final var items = decoder.fromPage("""
+        <div data-index="1"><a href="/product/41/"><img alt="Пуловер"></a>
+          1 800 ₽ с Ozon Картой 2 100,10 ₽ без карты В корзину</div>
+        <div data-index="2"><a href="/product/42/"><img alt="Шарф"></a>
+          899 ₽ по карте В корзину</div>
+        <div data-index="3"><a href="/product/43/"><img alt="Шапка"></a>
+          <del>1 400 ₽</del> 990,50 ₽ В корзину</div>
+        """);
+    assertThat(items).containsExactly(
+        new Listing("Пуловер", "https://www.ozon.ru/product/41/", 2101, null),
+        new Listing("Шапка", "https://www.ozon.ru/product/43/", 991, null));
+  }
+
+  @Test
+  void rejectsMalformedStockMissingTitlesAndCardOnlyPrices() throws IOException {
+    final var rows = json.readTree("""
+        [
+          {"status":"ok","title":"Шапка","url":"/product/51/","isAvailable":true,
+           "currency":"RUB","unitsLeft":"нет","priceWithoutCard":700},
+          {"status":"ok","title":"Шапка","url":"/product/52/","isAvailable":true,
+           "currency":"RUB","unitsLeft":1,"priceWithCard":700},
+          {"status":"ok","title":null,"url":"/product/53/","isAvailable":true,
+           "currency":"RUB","priceWithoutCard":700},
+          {"status":"ok","title":"Шапка","url":"/product/54/","isAvailable":true,
+           "currency":"USD","priceWithoutCard":700},
+          {"status":"ok","title":"Шапка","url":"/product/55/","isAvailable":true,
+           "currency":"RUB","unitsLeft":"1","priceWithoutCard":700,"rating":null}
+        ]
+        """);
+    assertThat(decoder.fromFeed(rows))
+        .containsExactly(new Listing("Шапка", "https://www.ozon.ru/product/55/", 700, null));
+  }
+
+  @Test
+  void acceptsOnlyProductPathsOnOzonAndStripsTrackingParameters() {
+    for (final String href : new String[] {
+        "https://www.ozon.ru:443/product/9/", "https://x@ozon.ru/product/9/", "http://ozon.ru/product/9/",
+        "//external.invalid/product/9/", "/product/0/", "/shop/../product/9/", "/product/9/extra"}) {
+      assertThat(decoder.listing("Шапка", href, "700", "4.5")).as(href).isEmpty();
+    }
+    assertThat(decoder.listing("Шапка", "https://ozon.ru/product/hat-9/?ad=1#size", "700", "4,5"))
+        .contains(new Listing("Шапка", "https://www.ozon.ru/product/9/", 700, 4.5));
+  }
+}

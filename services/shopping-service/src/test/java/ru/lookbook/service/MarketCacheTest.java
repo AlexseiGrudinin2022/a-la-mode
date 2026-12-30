@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import reactor.core.publisher.Mono;
@@ -19,19 +20,24 @@ import ru.platform.Json;
 
 /** Медленный поставщик и два одновременных читателя. */
 class MarketCacheTest {
-  @Test
-  void sharesConcurrentMissAndRechecksAfterExpiry() {
-    final var db = Mockito.mock(MarketRepository.class);
-    final var source = Mockito.mock(Marketplace.class);
-    final var json = new Json(new ObjectMapper());
-    final var cache = new MarketCacheService(db, json, Duration.ofMinutes(15), 30);
-    final var wait = Sinks.<List<Listing>>one();
-    final var first = new MarketCache("[]", Instant.EPOCH);
-    final var last = new MarketCache("[]", Instant.now());
+  private final MarketRepository db = Mockito.mock(MarketRepository.class);
+  private final Marketplace source = Mockito.mock(Marketplace.class);
+  private final Json json = new Json(new ObjectMapper());
+  private final MarketCacheService cache = new MarketCacheService(db, json, Duration.ofMinutes(15), 30);
+
+  @BeforeEach
+  void configure() {
     when(source.name()).thenReturn("store");
     when(db.fresh("store", "test")).thenReturn(Mono.empty());
     when(db.cleanup()).thenReturn(Mono.empty());
     when(db.reserve("store", 30)).thenReturn(Mono.just(true));
+  }
+
+  @Test
+  void sharesConcurrentMissAndRechecksAfterExpiry() {
+    final var wait = Sinks.<List<Listing>>one();
+    final var first = new MarketCache("[]", Instant.EPOCH);
+    final var last = new MarketCache("[]", Instant.now());
     when(source.search("test")).thenReturn(wait.asMono()).thenReturn(Mono.just(List.of()));
     when(db.save("store", "test", "[]", 60))
         .thenReturn(Mono.just(first))
@@ -43,5 +49,42 @@ class MarketCacheTest {
         .verifyComplete();
     verify(source).search("test");
     StepVerifier.create(read).expectNext(last).verifyComplete();
+  }
+
+  @Test
+  void rechecksCacheOnImmediateResubscription() {
+    final var first = new MarketCache("[]", Instant.EPOCH);
+    final var next = new MarketCache("[]", Instant.now());
+    when(db.fresh("store", "test")).thenReturn(Mono.just(first)).thenReturn(Mono.just(next));
+    final var read = cache.load(source, "test");
+    StepVerifier.create(read.concatWith(read)).expectNext(first, next).verifyComplete();
+  }
+
+  @Test
+  void preservesFreshListingsOnCacheWriteFailure() {
+    final var items = List.of(new Listing("Джемпер", "test", 1700, 4.5));
+    when(source.search("test")).thenReturn(Mono.just(items));
+    when(db.save("store", "test", json.write(items), 900))
+        .thenReturn(Mono.error(new IllegalStateException()));
+    StepVerifier.create(cache.load(source, "test").map(cache::read))
+        .expectNext(items)
+        .verifyComplete();
+    verify(db).reserve("store", 30);
+  }
+
+  @Test
+  void doesNotCallStoreWhenQuotaIsExhausted() {
+    when(db.reserve("store", 30)).thenReturn(Mono.just(false));
+    StepVerifier.create(cache.load(source, "test")).verifyComplete();
+    verify(source, Mockito.never()).search("test");
+  }
+
+  @Test
+  void recordsShortNegativeCacheOnFailure() {
+    final var empty = new MarketCache("[]", Instant.EPOCH);
+    when(source.search("test")).thenReturn(Mono.error(new IllegalStateException()));
+    when(db.save("store", "test", "[]", 60)).thenReturn(Mono.just(empty));
+    StepVerifier.create(cache.load(source, "test")).expectNext(empty).verifyComplete();
+    verify(source).search("test");
   }
 }

@@ -4,7 +4,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -48,34 +50,34 @@ public class MarketService {
   private Mono<Matches> select(
       final Marketplace marketplace, final Offer offer, final Style style, final Air air) {
     final String base = (offer.name() + " " + offer.keywords()).strip();
-    final String fashion = style == null ? "" : style.label.toLowerCase(Locale.ROOT) + " стиль";
-    final String climate =
-        air == null
-            ? ""
-            : switch (air) {
-              case COLD -> "зима";
-              case COOL -> "демисезон";
-              case MILD -> "";
-              case WARM, HOT -> "лето";
-            };
-    final String prompt = String.join(" ", base, fashion, climate).strip();
-    final var queries =
-        List.of(base, (base + " " + fashion).strip(), (base + " " + climate).strip()).stream()
-            .distinct()
-            .toList();
     if (!offer.enabled()) {
       return Mono.just(fallback(marketplace, base, false));
     }
+    final String fashion = style == null ? "" : style.label.toLowerCase(Locale.ROOT) + " стиль";
+    final String climate =
+        switch (air) {
+          case COLD -> "зима";
+          case COOL -> "демисезон";
+          case WARM, HOT -> "лето";
+          case MILD -> "";
+          case null -> "";
+        };
+    final String prompt =
+        Stream.of(base, fashion, climate).filter(text -> !text.isBlank()).collect(Collectors.joining(" "));
+    final var queries =
+        Stream.of(base, (base + " " + fashion).strip(), (base + " " + climate).strip())
+            .distinct()
+            .toList();
     return model
         .compare(prompt, queries)
         .flatMap(
             scores -> {
-              final int best =
+              final String query =
                   IntStream.range(0, scores.size())
                       .boxed()
                       .max(Comparator.comparingDouble(scores::get))
-                      .orElse(0);
-              final String query = queries.get(best);
+                      .map(queries::get)
+                      .orElse(prompt);
               final var backup = fallback(marketplace, query, !scores.isEmpty());
               return cache
                   .load(marketplace, query)
@@ -110,7 +112,7 @@ public class MarketService {
                     backup.marketplace(),
                     backup.search(),
                     backup.query(),
-                    !scores.isEmpty(),
+                    backup.neural() || !scores.isEmpty(),
                     snapshot.checkedAt().toString(),
                     ranker.rank(items, scores)));
   }

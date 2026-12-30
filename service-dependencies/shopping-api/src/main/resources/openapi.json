@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "shopping",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   "paths": {
     "/internal/v1/products/{id}": {
@@ -34,6 +34,39 @@
           }
         ]
       }
+    },
+    "/internal/v1/ozon/search": {
+      "post": {
+        "tags": [
+          "Ozon"
+        ],
+        "operationId": "searchOzon",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogQuery"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Проверенные карточки Ozon",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogPage"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Источник недоступен"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -61,6 +94,57 @@
           },
           "air": {
             "type": "string"
+          }
+        }
+      },
+      "CatalogQuery": {
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        }
+      },
+      "CatalogItem": {
+        "type": "object",
+        "required": [
+          "name",
+          "url",
+          "price"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "price": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "rating": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CatalogPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogItem"
+            }
           }
         }
       }

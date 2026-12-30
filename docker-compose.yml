@@ -167,6 +167,22 @@ services:
       SPRING_R2DBC_USERNAME: outfit
       SPRING_FLYWAY_USER: outfit
       JAVA_TOOL_OPTIONS: "-Xmx384m -XX:ActiveProcessorCount=2 -Xss512k -Djava.awt.headless=true"
+  ozon-service:
+    <<: *app
+    build:
+      context: .
+      target: runtime
+      args:
+        SERVICE: ozon-service
+    volumes:
+      - ./db/${COMPOSE_PROJECT_NAME}/v2/keys/shared:/run/shared:ro
+      - ./db/${COMPOSE_PROJECT_NAME}/v2/ozon-feed:/run/ozon-feed:ro
+    environment:
+      <<: *env
+      MARKET_FEED_URL: ${OZON_FEED_URL:-}
+      MARKET_FEED_MAX_AGE: ${OZON_FEED_MAX_AGE:-1h}
+      MARKET_REJECTION_PAUSE: ${OZON_REJECTION_PAUSE:-1m}
+      MARKET_APIFY_TOKEN: ${OZON_APIFY_TOKEN:-}
   shopping-service:
     <<: *app
     build:
@@ -184,7 +200,6 @@ services:
       SPRING_R2DBC_POOL_INITIAL_SIZE: 1
       SPRING_R2DBC_POOL_MAX_SIZE: 8
       SPRING_FLYWAY_URL: jdbc:postgresql://db:5432/lookbook
-      MARKET_APIFY_TOKEN: ${OZON_APIFY_TOKEN:-}
       MARKET_DAILY_LIMIT: ${OZON_DAILY_LIMIT:-30}
       MARKET_TTL: ${OZON_TTL:-15m}
       SPRING_R2DBC_USERNAME: shopping

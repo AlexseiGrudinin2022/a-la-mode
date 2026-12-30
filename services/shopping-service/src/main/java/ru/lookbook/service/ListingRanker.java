@@ -22,10 +22,13 @@ class ListingRanker {
   private static final double SEMANTIC = 0.75;
   private static final double PRICE = 0.10;
   private static final double RATING = 0.15;
-  private static final Pattern LIGHT = Pattern.compile("летн|тонк|ажур|сетк|пляж|лёгк|легк");
-  private static final Pattern WARM = Pattern.compile("шерст|зимн|пуховик|утепл|мехов|флис");
+  private static final Pattern SUMMER = Pattern.compile("летн|пляж");
+  private static final Pattern LIGHT = Pattern.compile("тонк|ажур|сетк|л[её]гк");
+  private static final Pattern WARM = Pattern.compile("шерст|зимн|пуховик|утепл|мехов|флис|т[её]пл");
   private static final Pattern OTHER =
-      Pattern.compile("выкройк|для кукол|для собак|для кошек|игрушк");
+      Pattern.compile(
+          "(?U)\\b(?:выкройк|игрушк|для (?:кукол|собак|кошек|кошк|животн)|"
+              + "(?:шнурки|стельки|чехол|средство|крем|щ[её]тка|пряжа) для )");
   private static final Pattern COLORS =
       Pattern.compile(
           "(?U)\\b(черн|сер[ыао]|син[ияе]|бел[ыао]|бежев|коричнев|красн|зел[её]н|розов|голуб|хаки|фиолетов)");
@@ -33,20 +36,33 @@ class ListingRanker {
 
   List<Listing> candidates(final Offer offer, final Air air, final List<Listing> rows) {
     final Map<String, Listing> byUrl = new LinkedHashMap<>();
-    final String color = color(offer.name() + " " + offer.keywords());
+    final var type = catalog.pattern(offer.id());
+    final String expected = color(offer.name() + " " + offer.keywords());
     for (final var item : rows) {
+      if (!withinLimits(offer, item)) {
+        continue;
+      }
       final String name = item.name().toLowerCase(Locale.ROOT);
-      if (catalog.pattern(offer.id()).matcher(name).find()
+      final String actual = color(name);
+      if (type.matcher(name).find()
           && !OTHER.matcher(name).find()
           && compatible(air, name)
-          && (color.isEmpty() || color(name).isEmpty() || color.equals(color(name)))
-          && (offer.budget() == null || item.price() <= offer.budget())
-          && (offer.minRating() == null
-              || item.rating() != null && item.rating() >= offer.minRating())) {
+          && (expected.isEmpty() || actual.isEmpty() || expected.equals(actual))) {
         byUrl.putIfAbsent(item.url(), item);
+        if (byUrl.size() == CANDIDATES) {
+          break;
+        }
       }
     }
-    return byUrl.values().stream().limit(CANDIDATES).toList();
+    return List.copyOf(byUrl.values());
+  }
+
+  private static boolean withinLimits(final Offer offer, final Listing item) {
+    final Double rating = item.rating();
+    return item.price() > 0
+        && (offer.budget() == null || item.price() <= offer.budget())
+        && (rating == null || rating >= 0 && rating <= 5)
+        && (offer.minRating() == null || rating != null && rating >= offer.minRating());
   }
 
   private static String color(final String text) {
@@ -55,8 +71,8 @@ class ListingRanker {
   }
 
   private static boolean compatible(final Air air, final String name) {
-    if (air == Air.COLD && LIGHT.matcher(name).find() && !WARM.matcher(name).find()) {
-      return false;
+    if (air == Air.COLD) {
+      return !SUMMER.matcher(name).find() && (!LIGHT.matcher(name).find() || WARM.matcher(name).find());
     }
     return air != Air.WARM && air != Air.HOT || !WARM.matcher(name).find();
   }
