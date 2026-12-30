@@ -28,7 +28,7 @@ class PublicSearchPause {
   private void recordFailure(final Throwable failure) {
     final Instant now = clock.instant();
     final Instant minimum = now.plus(settings.getRejectionPause());
-    if (failure instanceof OzonDecoder.BlockedPage) {
+    if (failure instanceof OzonPageParser.BlockedPage) {
       postpone(minimum);
     } else if (failure instanceof WebClientResponseException web) {
       final var status = web.getStatusCode();

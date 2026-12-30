@@ -3,7 +3,6 @@ package ru.lookbook.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -14,7 +13,7 @@ import ru.lookbook.dto.Dto.Listing;
 class YmlCatalogServiceTest {
   private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-01-02T00:00:00Z"), ZoneOffset.UTC);
   private final YmlCatalogService catalog =
-      new YmlCatalogService(new OzonProperties(), new OzonDecoder(new ObjectMapper()), CLOCK);
+      new YmlCatalogService(new OzonProperties(), new OzonDecoder(), CLOCK);
 
   @Test
   void rejectsUnknownStockAndNestedFieldsButAllowsMissingOptionalCount() {

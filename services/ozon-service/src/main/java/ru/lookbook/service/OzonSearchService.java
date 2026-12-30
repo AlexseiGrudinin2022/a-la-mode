@@ -23,7 +23,7 @@ public class OzonSearchService {
   private final OzonSourceClient client;
   private final OzonDecoder decoder;
   private final YmlCatalogService feed;
-  private final PublicSearchPause pause;
+  private final OzonPublicCatalog catalog;
 
   /** Возвращает уникальные карточки, отделяя пустой результат от ошибки источника. */
   public Mono<List<Listing>> find(final String query) {
@@ -48,10 +48,7 @@ public class OzonSearchService {
           .publishOn(Schedulers.boundedElastic())
           .map(decoder::fromFeed);
     }
-    return client.publicPage(query)
-        .publishOn(Schedulers.boundedElastic())
-        .map(decoder::fromPage)
-        .transform(pause::protect);
+    return catalog.find(query);
   }
 
   private static List<Listing> unique(final List<Listing> items) {

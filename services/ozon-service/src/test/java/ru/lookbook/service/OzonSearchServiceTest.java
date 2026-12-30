@@ -23,12 +23,15 @@ import ru.lookbook.dto.Dto.Listing;
 class OzonSearchServiceTest {
   private static final String QUERY = "Бежевый тёплый свитер";
   private final OzonProperties settings = new OzonProperties();
-  private final OzonDecoder decoder = new OzonDecoder(new ObjectMapper());
+  private final OzonDecoder decoder = new OzonDecoder();
+  private final OzonPageParser parser = new OzonPageParser(decoder, new ProductMarkup(new ObjectMapper(), decoder));
+  private final OzonSourceClient client =
+      new OzonSourceClient(settings, new CatalogHttpConfiguration().catalogClient());
   private final Clock clock = Clock.systemUTC();
   private final OzonSearchService catalog =
       new OzonSearchService(
-          settings, new OzonSourceClient(settings), decoder, new YmlCatalogService(settings, decoder, clock),
-          new PublicSearchPause(settings, clock));
+          settings, client, decoder, new YmlCatalogService(settings, decoder, clock),
+          new OzonPublicCatalog(client, parser, settings, new PublicSearchPause(settings, clock)));
   private final AtomicReference<String> request = new AtomicReference<>();
   private final AtomicReference<String> xml = new AtomicReference<>();
   private HttpServer server;

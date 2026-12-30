@@ -10,7 +10,8 @@ import ru.lookbook.dto.Dto.Listing;
 /** Проверка данных источников Ozon. Адреса и цены синтетические. */
 class OzonDecoderTest {
   private final ObjectMapper json = new ObjectMapper();
-  private final OzonDecoder decoder = new OzonDecoder(json);
+  private final OzonDecoder decoder = new OzonDecoder();
+  private final OzonPageParser parser = new OzonPageParser(decoder, new ProductMarkup(json, decoder));
 
   @Test
   void filtersUnavailableAndExternalUrlsAndTracksReplacement() throws IOException {
@@ -42,7 +43,7 @@ class OzonDecoderTest {
   @Test
   void parsesAvailableResultsWithoutInventingStockOrRating() {
     final var items =
-        decoder.fromPage(
+        parser.search(
             """
 <script type="application/ld+json">{"@type":"ItemList","itemListElement":[
 {"item":{"@type":"Product","name":"Свитер","url":"/product/19/","offers":{
@@ -52,34 +53,34 @@ class OzonDecoderTest {
 ]}</script>
 <div data-index="1"><a href="/product/bini-25/"><img alt="Шапка бини"></a>1 200 ₽ В корзину</div>
 <div data-index="2"><a href="/product/bini-26/"><img alt="Шапка"></a>200 ₽ Нет в наличии</div>
-""");
+""").items();
     assertThat(items).extracting(Listing::price).containsExactly(3000, 1200);
     assertThat(items).allMatch(l -> l.rating() == null);
-    assertThat(decoder.fromPage("<html>Проверка доступа</html>")).isEmpty();
+    assertThat(parser.search("<html>Без предложений</html>").items()).isEmpty();
   }
 
   @Test
   void acceptsVisibleStockButNeverInfersAvailabilityFromDeliveryDay() {
-    final var items = decoder.fromPage("""
+    final var items = parser.search("""
         <div data-index="1"><a href="/product/a-31/"><img alt="Свитер"></a>
           2 563 ₽ 81 ед осталось 4.9 3 458 отзывов 5 января</div>
         <div data-index="2"><a href="/product/32/"><img alt="Жилет"></a>200 ₽ 5 января</div>
         <div data-index="3"><a href="/product/33/"><img alt="Шарф"></a>200 ₽ 0 шт осталось В корзину</div>
         <div data-index="4"><a href="/product/34/"><img alt="Свитер"></a>200 ₽ 1 ед осталось Распродан</div>
-        """);
+        """).items();
     assertThat(items).containsExactly(new Listing("Свитер", "https://www.ozon.ru/product/31/", 2563, 4.9));
   }
 
   @Test
   void usesTheRegularPriceAndRoundsKopecksUp() {
-    final var items = decoder.fromPage("""
+    final var items = parser.search("""
         <div data-index="1"><a href="/product/41/"><img alt="Пуловер"></a>
           1 800 ₽ с Ozon Картой 2 100,10 ₽ без карты В корзину</div>
         <div data-index="2"><a href="/product/42/"><img alt="Шарф"></a>
           899 ₽ по карте В корзину</div>
         <div data-index="3"><a href="/product/43/"><img alt="Шапка"></a>
           <del>1 400 ₽</del> 990,50 ₽ В корзину</div>
-        """);
+        """).items();
     assertThat(items).containsExactly(
         new Listing("Пуловер", "https://www.ozon.ru/product/41/", 2101, null),
         new Listing("Шапка", "https://www.ozon.ru/product/43/", 991, null));

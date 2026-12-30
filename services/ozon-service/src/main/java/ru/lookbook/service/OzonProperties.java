@@ -16,6 +16,7 @@ class OzonProperties {
   private String apifyToken = "";
   private Duration feedMaxAge = Duration.ofHours(1);
   private Duration timeout = Duration.ofSeconds(6);
+  private Duration productDelay = Duration.ofSeconds(1);
   private Duration rejectionPause = Duration.ofMinutes(1);
   private Duration apifyTimeout = Duration.ofSeconds(55);
 }

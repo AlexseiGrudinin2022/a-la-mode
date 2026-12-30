@@ -44,7 +44,7 @@ class PublicSearchPauseTest {
 
   @Test
   void blockedHtmlAlsoPausesNewSearches() {
-    rejected(new OzonDecoder.BlockedPage());
+    rejected(new OzonPageParser.BlockedPage());
     blockedAt(1);
     allowedAt(60);
   }
