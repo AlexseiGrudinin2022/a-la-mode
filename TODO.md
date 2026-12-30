@@ -10,9 +10,9 @@
 | [auth-service](services/auth-service/src/main/java/ru/lookbook) | Регистрация посетителя, BCrypt, пользователи и изменение роли. Проверка аудитории событий | [auth](services/auth-service/src/main/resources/db/migration) |
 | [wardrobe-service](services/wardrobe-service/src/main/java/ru/lookbook) | Конфигурация, категории, демонстрационные и личные вещи, пакетная запись, избранное | [wardrobe](services/wardrobe-service/src/main/resources/db/migration) |
 | [media-service](services/media-service/src/main/java/ru/lookbook) | Черновики, проверка и повтор сценариев, каталог, MinIO, история фото и отложенная очистка | [media](services/media-service/src/main/resources/db/migration), users/&lt;id&gt;/ |
-| [ai-service](services/ai-service/src/main/java/ru/lookbook) | POST /internal/v1/analyses. Принимает оригинал и режим, возвращает до 24 команд и маски | [Пять моделей и лицензии](services/ai-service/models), фото не сохраняет |
+| [ai-service](services/ai-service/src/main/java/ru/lookbook) | POST /internal/v1/analyses принимает фото и режим, POST /internal/v1/similarities сравнивает тексты | [Пять моделей фото, RuBERT и лицензии](services/ai-service/models), фото не сохраняет |
 | [outfit-service](services/outfit-service/src/main/java/ru/lookbook) | События и общие правила с проверкой ревизии, ранжирование, рекомендации, образы, PNG | [outfit](services/outfit-service/src/main/resources/db/migration) |
-| [shopping-service](services/shopping-service/src/main/java/ru/lookbook) | Список покупок и ссылки Ozon по владельцу и режиму | [shopping](services/shopping-service/src/main/resources/db/migration) |
+| [shopping-service](services/shopping-service/src/main/java/ru/lookbook) | Покупки, поиск по Ozon, ранжирование и кеш | [shopping](services/shopping-service/src/main/resources/db/migration) |
 | [weather-service](services/weather-service/src/main/java/ru/lookbook) | Координаты и местная дата. API Яндекса при наличии ключа → страница Яндекса → Open-Meteo → норма WorldClim | Локальные справочники, почасовой кэш |
 
 Сервисы и Nginx используют общий внутренний `SERVICE_PORT`. Внешние порты задаются отдельно. Для погоды в .env доступны `OPEN_METEO_ENABLED`, `WEATHER_REQUEST_TIMEOUT` на источник и `WEATHER_RETRY_DELAY` для кэша неудачных попыток. [WeatherFallbackTest](services/weather-service/src/test/java/ru/lookbook/service/WeatherFallbackTest.java) проверяет порядок и изоляцию ключа на локальных HTTP-ответах.
@@ -54,12 +54,12 @@ docker compose -p alamode-qa down
 
 ## В планах · Wildberries и выбор магазина
 
-[OutfitHarmony](services/outfit-service/src/main/java/ru/lookbook/service/OutfitHarmony.java) сопоставляет стили и оттенки. [OutfitPurchaseService](services/outfit-service/src/main/java/ru/lookbook/service/OutfitPurchaseService.java) проверяет пробелы, температуру и дубли. [Сведения о карточках](service-dependencies/shopping-api/src/main/resources/products.json) относятся к конкретным ссылкам и обновляются вручную. Сценарий зимней прогулки покрывает [WinterOutfitTest](services/outfit-service/src/test/java/ru/lookbook/service/WinterOutfitTest.java).
+[OutfitHarmony](services/outfit-service/src/main/java/ru/lookbook/service/OutfitHarmony.java) сопоставляет стили и оттенки. [OutfitPurchaseService](services/outfit-service/src/main/java/ru/lookbook/service/OutfitPurchaseService.java) проверяет пробелы, температуру и дубли. [Критерии поиска](service-dependencies/shopping-api/src/main/resources/needs.json) можно уточнить в админке. RuBERT выбирает запрос и сравнивает подходящие предложения. Для Ozon проверяются цена, наличие и адрес, при ошибке остаётся ссылка на поиск. Сценарий зимней прогулки покрывает [WinterOutfitTest](services/outfit-service/src/test/java/ru/lookbook/service/WinterOutfitTest.java).
 
-Сейчас доступны ссылки на Ozon. Цель следующего этапа — дать человеку выбор, где искать рекомендованную вещь.
+Сейчас работает Ozon. Для второго магазина реализовать [Marketplace](services/shopping-service/src/main/java/ru/lookbook/service/Marketplace.java) и зарегистрировать адаптер с именем Wildberries. Метод GET /api/purchases/matches принимает параметр store. Отдельные кеши, квоты и проверка адресов у каждого магазина.
 
 - [ ] Добавить три варианта в личные настройки покупок. Пользователь выбирает Ozon, Wildberries или оба магазина. По умолчанию оставить Ozon.
-- [ ] Разрешить администратору указать для одной вещи ссылки на карточки в обоих магазинах. Проверять, что ссылка ведёт на выбранную площадку.
+- [ ] Добавить источник предложений Wildberries и тесты его ответов. Разрешать только подтверждённые карточки с домена магазина.
 - [ ] В «Что докупить» и «Покупках» показывать одну строку на вещь. В режиме двух магазинов дать отдельные ссылки на карточку и поиск по названию для каждой площадки. Если прямой ссылки нет, оставить поиск и явно подписать его.
 - [ ] Сохранять список и отметку «Куплено» при смене магазина. Проверить все три режима, отсутствие одной ссылки и отсутствие дублей в личном и демонстрационном гардеробах.
 - [ ] После выпуска обновить руководство и показать на одном примере, как сравнить варианты в двух магазинах.
