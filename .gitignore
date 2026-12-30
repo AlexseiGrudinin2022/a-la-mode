@@ -14,7 +14,7 @@
 .npmrc
 
 # Local data, archives and generated WorldClim grid
-/backend/src/main/resources/climate/monthly.bin.gz
+monthly.bin.gz
 *.dump
 *.backup
 *.bak

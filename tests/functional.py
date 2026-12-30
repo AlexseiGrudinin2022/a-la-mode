@@ -11,8 +11,7 @@ import requests
 
 BASE = "http://127.0.0.1:18080/api/"
 REPORT = {}
-DEMO = next(p.parent for p in Path(".").glob("**/src/main/resources/demo/01.png")
-            if not any(x.startswith(".") for x in p.parts))
+DEMO = Path("services/media-service/src/main/resources/demo")
 PASSWORD = secrets.token_hex(14)
 
 
