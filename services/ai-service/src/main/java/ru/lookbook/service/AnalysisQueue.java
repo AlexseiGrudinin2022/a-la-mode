@@ -16,7 +16,7 @@ import ru.contract.ai.model.Command;
 import ru.lookbook.dto.PhotoRecipe;
 import ru.lookbook.dto.PhotoRecipe.Mode;
 
-/** Один вычислитель на процесс, ещё три кадра могут ждать своей очереди. */
+/** Один вычислитель на процесс, число ожидающих кадров задаётся настройкой. */
 @Service
 public class AnalysisQueue {
   private final PhotoDecoder decoder;
@@ -25,10 +25,16 @@ public class AnalysisQueue {
   private final Scheduler worker;
   private final Timer timer;
 
-  public AnalysisQueue(PhotoDecoder decoder, PhotoAnalysisService engine, MeterRegistry registry) {
+  public AnalysisQueue(
+      PhotoDecoder decoder,
+      PhotoAnalysisService engine,
+      MeterRegistry registry,
+      @org.springframework.beans.factory.annotation.Value("${analysis.queue-capacity:3}")
+          int queueCapacity) {
     this.decoder = decoder;
     this.engine = engine;
-    queue = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(3));
+    queue =
+        new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(queueCapacity));
     worker = Schedulers.fromExecutorService(queue);
     registry.gauge("analysis.pending", queue, q -> q.getQueue().size());
     registry.gauge("analysis.active", queue, ThreadPoolExecutor::getActiveCount);
@@ -57,7 +63,7 @@ public class AnalysisQueue {
             .toList();
     return new Analysis()
         .version(PhotoRecipe.VERSION)
-        .modelSet("alamode-onnx-1")
+        .modelSet(PhotoRecipe.MODEL_SET)
         .width(image.getWidth())
         .height(image.getHeight())
         .steps(commands);

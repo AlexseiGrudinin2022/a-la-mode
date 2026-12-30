@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 import ru.lookbook.dto.Catalog.Season;
 import ru.lookbook.dto.Dto;
 
@@ -32,17 +34,27 @@ public class WeatherService {
 
   /** Получает норму для города без обращения к сети. */
   public Dto.Weather normal(String city) {
-    return result(locations.city(Seasons.fallbackCity(city)), true);
+    return result(locations.city(Seasons.fallbackCity(city)), null);
   }
 
   /** Определяет погоду по данным устройства или выбранному городу. */
-  public Dto.Weather current(Dto.City request) {
-    return result(locations.locate(request), request.offline());
+  public Mono<Dto.Weather> current(Dto.City request) {
+    return Mono.fromCallable(() -> locations.locate(request))
+        .flatMap(
+            point -> {
+              if (request.offline()) {
+                return Mono.fromCallable(() -> result(point, null));
+              }
+              return observations
+                  .current(point)
+                  .publishOn(Schedulers.boundedElastic())
+                  .map(live -> result(point, live));
+            })
+        .subscribeOn(Schedulers.boundedElastic());
   }
 
-  /** Объединяет наблюдение, местное время и среднюю температуру для даты. */
-  private Dto.Weather result(LocationService.Point p, boolean offline) {
-    var live = offline ? null : observations.current(p);
+  /** Местное время и климатическая норма вычисляются заново даже при попадании в кэш. */
+  private Dto.Weather result(LocationService.Point p, ObservationService.Sample live) {
     var now = clock.instant().atZone(p.zone());
     var nextHour = now.truncatedTo(ChronoUnit.HOURS).plusHours(1);
     long refreshInSeconds = ChronoUnit.SECONDS.between(now.withNano(0), nextHour);

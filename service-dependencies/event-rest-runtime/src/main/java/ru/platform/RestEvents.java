@@ -37,7 +37,12 @@ public class RestEvents {
   @Bean
   @ConditionalOnMissingBean
   @ConditionalOnProperty(name = "events.publish", havingValue = "true")
-  Dispatcher dispatcher(Journal journal, Transport transport, MeterRegistry metrics) {
-    return new Dispatcher(journal, transport, metrics);
+  Dispatcher dispatcher(
+      Journal journal,
+      Transport transport,
+      MeterRegistry metrics,
+      @Value("${platform.event.timeout:5s}") java.time.Duration timeout,
+      @Value("${platform.event.concurrency:4}") int concurrency) {
+    return new Dispatcher(journal, transport, metrics, timeout, concurrency);
   }
 }

@@ -1,5 +1,6 @@
 package ru.lookbook.service;
 
+import java.time.Duration;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -11,10 +12,13 @@ import ru.lookbook.entity.StoredFile;
 import ru.lookbook.repository.FileRepository;
 import ru.lookbook.repository.ObjectRepository;
 
-/** Изолирует блокирующий S3 и проверяет владельца, длину и контрольную сумму каждого объекта. */
+/** Проверяет владельца, длину и контрольную сумму каждого объекта. */
 @Service
 @lombok.extern.slf4j.Slf4j
 class UserFileService {
+  private static final int CLEANUP_CONCURRENCY = 3;
+  private static final int CLEANUP_BATCH_SIZE = 32;
+  private static final Duration CLEANUP_LEASE = Duration.ofMinutes(1);
   private final FileRepository records;
   private final ObjectRepository objects;
   private final String bucket;
@@ -37,51 +41,45 @@ class UserFileService {
     var key = "users/" + owner + "/" + path + "/" + UUID.randomUUID() + suffix;
     return Mono.fromCallable(() -> new StoredFile(owner, bucket, key, hash(bytes), bytes.length))
         .subscribeOn(Schedulers.boundedElastic())
-        .flatMap(
-            f ->
-                records
-                    .reserve(f)
-                    .then(
-                        Mono.fromCallable(
-                                () -> {
-                                  objects.put(bucket, key, bytes, mime);
-                                  return f;
-                                })
-                            .subscribeOn(Schedulers.boundedElastic())));
+        .flatMap(f -> records.reserve(f).then(objects.put(bucket, key, bytes, mime)).thenReturn(f));
   }
 
   Mono<byte[]> read(long owner, StoredFile f) {
-    return Mono.fromCallable(
-            () -> {
-              if (owner != f.ownerId()
-                  || !bucket.equals(f.bucket())
-                  || !f.objectKey().startsWith("users/" + owner + "/")
-                  || f.bytes() > 12 * 1024 * 1024) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-              }
-              var data = objects.read(bucket, f.objectKey(), f.bytes() + 1);
-              if (data.length != f.bytes() || !hash(data).equals(f.checksum())) {
-                throw new java.io.IOException("Повреждён файл");
-              }
-              return data;
-            })
-        .subscribeOn(Schedulers.boundedElastic());
+    if (owner != f.ownerId()
+        || !bucket.equals(f.bucket())
+        || !f.objectKey().startsWith("users/" + owner + "/")
+        || f.bytes() > ru.lookbook.config.Limits.PHOTO_BYTES) {
+      return Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+    return objects
+        .read(bucket, f.objectKey(), f.bytes() + 1)
+        .publishOn(Schedulers.boundedElastic())
+        .flatMap(
+            data ->
+                Mono.fromCallable(
+                    () -> {
+                      if (data.length != f.bytes() || !hash(data).equals(f.checksum())) {
+                        throw new java.io.IOException("Повреждён файл");
+                      }
+                      return data;
+                    }));
   }
 
-  @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 15000)
+  @org.springframework.scheduling.annotation.Scheduled(
+      fixedDelayString = "${media.cleanup-delay:15s}")
   Mono<Void> cleanup() {
-    return Flux.defer(records::expired)
+    return Flux.defer(() -> records.expired(CLEANUP_BATCH_SIZE, CLEANUP_LEASE))
         .flatMap(
             f ->
-                Mono.fromRunnable(() -> objects.remove(f.bucket(), f.objectKey()))
-                    .subscribeOn(Schedulers.boundedElastic())
+                objects
+                    .remove(f.bucket(), f.objectKey())
                     .then(records.forget(f))
                     .onErrorResume(
                         e -> {
                           log.warn("Очистка объекта отложена");
                           return Mono.empty();
                         }),
-            3)
+            CLEANUP_CONCURRENCY)
         .then();
   }
 }

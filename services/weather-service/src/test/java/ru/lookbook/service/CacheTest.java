@@ -5,29 +5,33 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import reactor.core.publisher.Mono;
+import ru.lookbook.config.WeatherSettings;
 
 /** Проверяет вытеснение записей при исчерпании ёмкости обоих кэшей. */
 class CacheTest {
   @Test
   void existingObservationDoesNotEvictAnotherPoint() throws Exception {
     var page = Mockito.mock(YandexPageService.class);
-    Mockito.when(page.read(Mockito.anyDouble(), Mockito.anyDouble())).thenReturn(15);
+    Mockito.when(page.read(Mockito.anyDouble(), Mockito.anyDouble())).thenReturn(Mono.just(15));
+    var settings = new WeatherSettings();
+    settings.setCacheEntries(8);
     var observations =
         new ObservationService(
-            page, Mockito.mock(YandexApiService.class), java.time.Clock.systemUTC());
-    try {
-      for (int i = 0; i < ObservationService.CAPACITY; i++) {
-        assertEquals(15, observations.current(point(i)).temperature());
-      }
-      observations.current(point(1));
-      observations.current(point(0));
-      Mockito.verify(page, Mockito.times(1)).read(0, 0);
-      observations.current(point(ObservationService.CAPACITY));
-      observations.current(point(0));
-      Mockito.verify(page, Mockito.times(2)).read(0, 0);
-    } finally {
-      observations.close();
+            page,
+            Mockito.mock(YandexApiService.class),
+            Mockito.mock(OpenMeteoService.class),
+            java.time.Clock.systemUTC(),
+            settings);
+    for (int i = 0; i < settings.getCacheEntries(); i++) {
+      assertEquals(15, observations.current(point(i)).block().temperature());
     }
+    observations.current(point(1)).block();
+    observations.current(point(0)).block();
+    Mockito.verify(page, Mockito.times(1)).read(0, 0);
+    observations.current(point(settings.getCacheEntries())).block();
+    observations.current(point(0)).block();
+    Mockito.verify(page, Mockito.times(2)).read(0, 0);
   }
 
   private LocationService.Point point(int i) {

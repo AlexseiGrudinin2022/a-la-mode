@@ -19,7 +19,7 @@ public class AuthenticationController implements AuthApi {
   private final UserManagementService service;
 
   private Account account(Dto.Account a) {
-    return new Account().id(a.id()).login(a.login()).role(a.role().name());
+    return new Account().id(a.id()).login(a.login()).role(a.role().name()).primary(a.primary());
   }
 
   private Dto.Credentials input(Credentials c) {

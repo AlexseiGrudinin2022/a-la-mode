@@ -10,17 +10,26 @@ public final class Dispatcher {
   private final Journal journal;
   private final Transport transport;
   private final MeterRegistry metrics;
+  private final java.time.Duration timeout;
+  private final int concurrency;
   private final java.util.concurrent.atomic.AtomicLong age =
       new java.util.concurrent.atomic.AtomicLong();
 
-  Dispatcher(Journal journal, Transport transport, MeterRegistry metrics) {
+  Dispatcher(
+      Journal journal,
+      Transport transport,
+      MeterRegistry metrics,
+      java.time.Duration timeout,
+      int concurrency) {
+    this.timeout = timeout;
+    this.concurrency = concurrency;
     this.journal = journal;
     this.transport = transport;
     this.metrics = metrics;
     metrics.gauge("outbox.oldest.seconds", age);
   }
 
-  @Scheduled(fixedDelay = 2000)
+  @Scheduled(fixedDelayString = "${platform.event.poll-delay:2s}")
   public Mono<Void> dispatch() {
     return Mono.defer(
         () ->
@@ -29,14 +38,14 @@ public final class Dispatcher {
                 .doOnNext(age::set)
                 .thenMany(journal.claim().collectList())
                 .flatMapIterable(list -> list)
-                .flatMap(this::deliver, 4)
+                .flatMap(this::deliver, concurrency)
                 .then());
   }
 
   private Mono<Void> deliver(Journal.Lease lease) {
     return transport
         .send(lease.event())
-        .timeout(java.time.Duration.ofSeconds(5))
+        .timeout(timeout)
         .thenReturn(true)
         .onErrorResume(
             error -> {

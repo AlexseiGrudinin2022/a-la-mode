@@ -42,4 +42,5 @@ export const INTERVAL_MS = {
 export const WEATHER_LINKS = {
   normals: 'https://www.worldclim.org/data/worldclim21.html',
   yandex: 'https://yandex.ru/pogoda/',
+  openMeteo: 'https://open-meteo.com/',
 } as const

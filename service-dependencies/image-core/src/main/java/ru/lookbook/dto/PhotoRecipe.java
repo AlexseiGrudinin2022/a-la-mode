@@ -9,6 +9,7 @@ import ru.lookbook.dto.Catalog.Kind;
 /** Версионированный сценарий разбора одного кадра без исходных пикселей и исполняемого кода. */
 public record PhotoRecipe(int version, String fingerprint, Mode mode, List<Step> steps) {
   public static final int VERSION = 1;
+  public static final String MODEL_SET = "alamode-onnx-1";
   public static final int REGION_SIDE = 512, MATTE_SIDE = 320;
 
   /** Разделяет сценарии разных операций редактора. */

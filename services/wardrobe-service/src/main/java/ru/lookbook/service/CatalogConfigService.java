@@ -12,15 +12,13 @@ import ru.lookbook.dto.Dto;
 import ru.lookbook.dto.Dto.Config;
 import ru.lookbook.dto.Dto.Option;
 import ru.lookbook.repository.GarmentRepository;
-import ru.platform.Peer;
 
 /** Формирует настройки гардероба для текущего пользователя. */
 @RequiredArgsConstructor
 @Service
 public class CatalogConfigService {
   private final GarmentRepository garments;
-
-  private final Peer peer;
+  private final ClimateClient climate;
   private final FolderService categories;
 
   public Mono<Config> config(long owner) {
@@ -29,24 +27,7 @@ public class CatalogConfigService {
         .flatMap(
             rules -> {
               String city = Seasons.fallbackCity(rules.weather().city());
-              var normal =
-                  peer.get(
-                          "weather-service",
-                          "/internal/v1/normal?city="
-                              + org.springframework.web.util.UriUtils.encodeQueryParam(
-                                  city, java.nio.charset.StandardCharsets.UTF_8),
-                          owner,
-                          Dto.Weather.class)
-                      .onErrorReturn(
-                          new Dto.Weather(
-                              city,
-                              estimate(),
-                              Seasons.currentSeason(),
-                              "",
-                              estimate(),
-                              "NORMAL",
-                              java.time.LocalDate.now().toString(),
-                              3600));
+              var normal = climate.normal(city);
               return Mono.zip(
                       categories.current(owner, rules), garments.count(owner, false), normal)
                   .map(
@@ -87,16 +68,8 @@ public class CatalogConfigService {
                             rules.revision(),
                             personal.version(),
                             personal.inherited(),
-                            data.getT3());
+                            data.getT3().orElse(null));
                       });
             });
-  }
-
-  private int estimate() {
-    return switch (Seasons.currentSeason()) {
-      case WINTER -> -7;
-      case SPRING, AUTUMN -> 8;
-      case SUMMER -> 20;
-    };
   }
 }

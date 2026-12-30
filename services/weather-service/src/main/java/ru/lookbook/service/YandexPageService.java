@@ -1,37 +1,47 @@
 package ru.lookbook.service;
 
 import java.io.IOException;
-import java.net.HttpURLConnection;
 import java.util.regex.Pattern;
+import lombok.RequiredArgsConstructor;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.util.UriComponentsBuilder;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
+import ru.lookbook.config.WeatherSettings;
 
-/** Извлекает наблюдение из страницы Яндекс Погоды через Jsoup при отсутствии ключа. */
+/** Извлекает наблюдение из страницы Яндекс Погоды через Jsoup без ключа или при сбое API. */
 @Service
+@RequiredArgsConstructor
 class YandexPageService {
-  static final String URL = "https://yandex.ru/pogoda/ru";
+  private final WebClient http;
+  private final WeatherSettings settings;
   private static final String CURRENT_TEMPERATURE =
       "[class*=AppFactTemperature_value], .fact__temp .temp__value";
   private static final String USER_AGENT = "A-la-Mode (personal wardrobe)";
-  private static final int TIMEOUT_MS = 5500, MAX_BYTES = 3 * 1024 * 1024;
-
   private static final Pattern DEGREES = Pattern.compile("([+\\-−]?\\d{1,2})\\s*°(?:C)?");
 
   /** Запрашивает страницу для координат с ограничением времени и размера. */
-  int read(double latitude, double longitude) throws IOException {
-    var response =
-        Jsoup.connect(URL + "?lat=" + latitude + "&lon=" + longitude)
-            .userAgent(USER_AGENT)
-            .header("Accept-Language", "ru")
-            .timeout(TIMEOUT_MS)
-            .followRedirects(false)
-            .maxBodySize(MAX_BYTES)
-            .execute();
-    if (response.statusCode() != HttpURLConnection.HTTP_OK) {
-      throw new IOException("Weather page unavailable");
-    }
-    return parse(response.parse());
+  Mono<Integer> read(double latitude, double longitude) {
+    var uri =
+        UriComponentsBuilder.fromUri(settings.getPageUrl())
+            .queryParam("lat", latitude)
+            .queryParam("lon", longitude)
+            .build()
+            .toUri();
+    return http.get()
+        .uri(uri)
+        .header("User-Agent", USER_AGENT)
+        .header("Accept-Language", "ru")
+        .retrieve()
+        .onStatus(status -> !status.is2xxSuccessful(), response -> response.createException())
+        .bodyToMono(String.class)
+        .flatMap(
+            html ->
+                Mono.fromCallable(() -> parse(Jsoup.parse(html)))
+                    .subscribeOn(Schedulers.boundedElastic()));
   }
 
   /** Разбирает только текущую температуру и отклоняет страницу без показания. */

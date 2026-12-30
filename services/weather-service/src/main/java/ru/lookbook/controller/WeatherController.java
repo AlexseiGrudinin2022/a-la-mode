@@ -28,17 +28,13 @@ public class WeatherController implements WeatherApi {
   /** Принимает координаты или название города для расчёта погоды. */
   @PostMapping("/api/weather")
   public Mono<Model.Weather> current(@Valid @RequestBody Model.City input) {
-    return Mono.fromCallable(() -> service.current(mapper.input(input)))
-        .subscribeOn(Schedulers.boundedElastic())
-        .map(mapper::model);
+    return service.current(mapper.input(input)).map(mapper::model);
   }
 
   /** Показывает доступность внешней сети. */
   @GetMapping("/api/connection")
   public Mono<Model.Connection> status() {
-    return Mono.fromCallable(() -> connection.status())
-        .subscribeOn(Schedulers.boundedElastic())
-        .map(mapper::model);
+    return connection.status().map(mapper::model);
   }
 
   @Override

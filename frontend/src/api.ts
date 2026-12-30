@@ -4,7 +4,7 @@ export type Option = { id: string; label: string; group: string }
 export type Category = { id: string; name: string; icon: string; kinds: string[] }
 export type Config = {
   categories: Category[]
-  normal: Weather
+  normal: Weather | null
   inherited: boolean
   folderVersion: string
   revision: number
@@ -61,7 +61,7 @@ export const photo = (item: Item, view = item.presentation) =>
 export const label = (options: Option[], id: string) => options.find((o) => o.id === id)?.label ?? ''
 export const message = (e: unknown) => (e instanceof Error ? e.message : 'Повторите попытку.')
 
-export type Account = { id: number; login: string; role: 'ADMIN' | 'VISITOR' }
+export type Account = { id: number; login: string; primary: boolean; role: 'ADMIN' | 'VISITOR' }
 let csrf = ''
 export async function session() {
   const result = await api<{ account: Account | null; csrf: string; registration: boolean }>('auth/session')

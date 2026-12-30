@@ -47,13 +47,15 @@ public class FileRepository {
         .then();
   }
 
-  public Flux<StoredFile> expired() {
+  public Flux<StoredFile> expired(int batchSize, java.time.Duration lease) {
     return db.sql(
             """
-             UPDATE stored_files SET discard_after=now()+ interval '1 minute'
+             UPDATE stored_files SET discard_after=now()+ :lease * interval '1 millisecond'
              WHERE object_key IN (SELECT object_key FROM stored_files WHERE discard_after<=now()
-             ORDER BY discard_after LIMIT 32 FOR UPDATE SKIP LOCKED) RETURNING *
+             ORDER BY discard_after LIMIT :batch FOR UPDATE SKIP LOCKED) RETURNING *
             """)
+        .bind("batch", batchSize)
+        .bind("lease", lease.toMillis())
         .map(FileRepository::map)
         .all();
   }

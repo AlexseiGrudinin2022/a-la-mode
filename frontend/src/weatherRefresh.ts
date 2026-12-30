@@ -1,5 +1,12 @@
 import { INTERVAL_MS } from './constants'
 
+// При смене города не подставляем температуру из предыдущего подбора.
+export function forCity<T extends { city: string }>(city: string, ...reports: (T | null | undefined)[]) {
+  const name = city.trim().toLocaleLowerCase()
+  if (!name) return
+  return reports.find((r) => r?.city.split(',')[0].trim().toLocaleLowerCase() === name)
+}
+
 export async function locate() {
   if (!window.isSecureContext || !navigator.geolocation) return undefined
   try {

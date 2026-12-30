@@ -1,60 +1,39 @@
 package ru.lookbook.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
-import java.net.HttpURLConnection;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+import ru.lookbook.config.WeatherSettings;
 
-/** Читает текущую температуру через API Яндекс Погоды с ключом сервера. */
+/** Получает температуру по API. Ключ передаётся только в этом запросе. */
 @Service
 class YandexApiService {
-  private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3),
-      REQUEST_TIMEOUT = Duration.ofSeconds(6);
-  static final URI ENDPOINT = URI.create("https://api.weather.yandex.ru/graphql/query");
-  private static final String TEMPERATURE_PATH = "/data/weatherByPoint/now/temperature";
   private static final String QUERY = "{weatherByPoint(request:{lat:%s,lon:%s}){now{temperature}}}";
-
-  private final ObjectMapper json;
+  private final WebClient http;
+  private final WeatherSettings settings;
   private final String key;
-  private final HttpClient client = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build();
 
-  YandexApiService(ObjectMapper json, @Value("${YANDEX_WEATHER_KEY:}") String key) {
-    this.json = json;
+  YandexApiService(
+      WebClient http, WeatherSettings settings, @Value("${YANDEX_WEATHER_KEY:}") String key) {
+    this.http = http;
+    this.settings = settings;
     this.key = key.strip();
   }
 
-  /** Проверяет наличие непустого ключа. */
   boolean configured() {
     return !key.isBlank();
   }
 
-  /** Запрашивает температуру для точки и проверяет числовой результат. */
-  int read(double lat, double lon) throws IOException, InterruptedException {
-    String query = QUERY.formatted(lat, lon);
-    var call =
-        HttpRequest.newBuilder(ENDPOINT)
-            .timeout(REQUEST_TIMEOUT)
-            .header("Content-Type", "application/json")
-            .header("X-Yandex-Weather-Key", key)
-            .POST(
-                HttpRequest.BodyPublishers.ofString(
-                    json.writeValueAsString(Map.of("query", query))))
-            .build();
-    var response = client.send(call, HttpResponse.BodyHandlers.ofString());
-    if (response.statusCode() != HttpURLConnection.HTTP_OK) {
-      throw new IOException("Weather API unavailable");
-    }
-    var value = json.readTree(response.body()).at(TEMPERATURE_PATH);
-    if (!value.isNumber()) {
-      throw new IOException("Missing temperature");
-    }
-    return (int) Math.round(value.asDouble());
+  Mono<Integer> read(double lat, double lon) {
+    return http.post()
+        .uri(settings.getApiUrl())
+        .header("X-Yandex-Weather-Key", key)
+        .bodyValue(Map.of("query", QUERY.formatted(lat, lon)))
+        .retrieve()
+        .bodyToMono(JsonNode.class)
+        .flatMap(data -> Temperature.read(data.at("/data/weatherByPoint/now/temperature")));
   }
 }

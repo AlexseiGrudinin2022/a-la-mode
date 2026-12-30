@@ -38,13 +38,14 @@ ON CONFLICT(owner_id,request_key) DO UPDATE SET retry_at=excluded.retry_at RETUR
         .one();
   }
 
-  public Flux<Operation> pending() {
+  public Flux<Operation> pending(int batchSize) {
     return db.sql(
             """
- UPDATE operations SET retry_at=now()+interval '2 minutes' WHERE id IN
+ UPDATE operations SET retry_at=DEFAULT WHERE id IN
  (SELECT id FROM operations WHERE changes IS NOT NULL AND retry_at<=now() ORDER BY retry_at
- LIMIT 8 FOR UPDATE SKIP LOCKED) RETURNING *
+ LIMIT :batch FOR UPDATE SKIP LOCKED) RETURNING *
 """)
+        .bind("batch", batchSize)
         .map(this::map)
         .all();
   }

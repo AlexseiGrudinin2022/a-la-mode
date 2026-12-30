@@ -1,51 +1,51 @@
 package ru.lookbook.service;
 
-import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+import ru.lookbook.config.WeatherSettings;
 import ru.lookbook.dto.Dto;
 
-/** Проверяет внешнее соединение с разными интервалами после успеха и ошибки. */
+/** Не объявляет сеть отключённой из-за сбоя одного поставщика. */
 @Service
-@RequiredArgsConstructor
 public class ConnectionService {
-  private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2),
-      REQUEST_TIMEOUT = Duration.ofSeconds(3);
-  private static final long ONLINE_TTL = Duration.ofMinutes(1).toMillis(),
-      OFFLINE_TTL = Duration.ofSeconds(12).toMillis();
+  private final WebClient http;
+  private final WeatherSettings settings;
+  private final Mono<Dto.Connection> status;
 
-  private final YandexApiService api;
-  private final HttpClient client = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build();
-  private long next;
-  private boolean connected;
+  public ConnectionService(WebClient http, WeatherSettings settings, YandexApiService api) {
+    this.http = http;
+    this.settings = settings;
+    status =
+        Mono.defer(
+                () -> {
+                  Mono<Boolean> first =
+                      api.configured() ? probe(settings.getApiUrl()) : Mono.empty();
+                  return first
+                      .switchIfEmpty(probe(settings.getPageUrl()))
+                      .switchIfEmpty(
+                          settings.isBackupEnabled()
+                              ? probe(settings.getBackupUrl())
+                              : Mono.empty())
+                      .defaultIfEmpty(false)
+                      .map(Dto.Connection::new);
+                })
+            .cache(
+                result -> result.connected() ? settings.getOnlineTtl() : settings.getOfflineTtl(),
+                error -> settings.getOfflineTtl(),
+                settings::getOfflineTtl);
+  }
 
-  /** Возвращает последнее состояние, обновляя его при истечении срока проверки. */
-  public synchronized Dto.Connection status() {
-    if (System.currentTimeMillis() >= next) {
-      try {
-        var request =
-            HttpRequest.newBuilder(
-                    api.configured()
-                        ? YandexApiService.ENDPOINT
-                        : URI.create(YandexPageService.URL))
-                .method("HEAD", HttpRequest.BodyPublishers.noBody())
-                .timeout(REQUEST_TIMEOUT)
-                .build();
-        client.send(request, HttpResponse.BodyHandlers.discarding());
-        connected = true;
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        connected = false;
-      } catch (IOException e) {
-        connected = false;
-      }
-      next = System.currentTimeMillis() + (connected ? ONLINE_TTL : OFFLINE_TTL);
-    }
-    return new Dto.Connection(connected);
+  /** Любой HTTP-ответ подтверждает наличие сети. Доступность показания проверяется отдельно. */
+  private Mono<Boolean> probe(URI endpoint) {
+    return Mono.defer(
+            () -> http.head().uri(endpoint).exchangeToMono(r -> r.releaseBody().thenReturn(true)))
+        .timeout(settings.getProbeTimeout())
+        .onErrorResume(Exception.class, error -> Mono.empty());
+  }
+
+  public Mono<Dto.Connection> status() {
+    return status;
   }
 }
