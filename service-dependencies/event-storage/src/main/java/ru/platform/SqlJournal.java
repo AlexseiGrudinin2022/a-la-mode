@@ -1,0 +1,94 @@
+package ru.platform;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.UUID;
+import org.springframework.r2dbc.core.DatabaseClient;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+/** Аренда получается одним SQL-запросом. После 12 неудач запись ждёт ручного повтора. */
+@lombok.RequiredArgsConstructor
+final class SqlJournal implements Journal {
+  private final DatabaseClient db;
+  private final ObjectMapper json;
+
+  @Override
+  @lombok.SneakyThrows
+  public Mono<Void> append(Event e) {
+    return db.sql("INSERT INTO outbox(id,target,aggregate,version,payload) VALUES(:i,:t,:a,:v,:p)")
+        .bind("i", e.eventId())
+        .bind("t", e.target())
+        .bind("a", e.aggregateId())
+        .bind("v", e.aggregateVersion())
+        .bind("p", json.writeValueAsString(e))
+        .fetch()
+        .rowsUpdated()
+        .then();
+  }
+
+  @lombok.SneakyThrows
+  private Event decode(String value) {
+    return json.readValue(value, Event.class);
+  }
+
+  @Override
+  public Flux<Lease> claim() {
+    return db.sql(
+            """
+ UPDATE outbox SET due=now()+interval '60 seconds',lease=gen_random_uuid()
+ WHERE id IN (SELECT id FROM outbox o WHERE due<=now() AND NOT dead
+   AND NOT EXISTS(SELECT 1 FROM outbox p WHERE (p.aggregate,p.target)=(o.aggregate,o.target)
+   AND p.version<o.version)
+   ORDER BY due LIMIT 16 FOR UPDATE SKIP LOCKED)
+ RETURNING payload,lease
+""")
+        .map(r -> new Lease(decode(r.get("payload", String.class)), r.get("lease", UUID.class)))
+        .all();
+  }
+
+  @Override
+  public Mono<Void> settle(Lease l, boolean success) {
+    return db.sql(
+            success
+                ? "DELETE FROM outbox WHERE id=:i AND lease=:l"
+                : """
+                 UPDATE outbox SET lease=NULL,attempts=attempts+1,dead=attempts>=11,
+                 due=now()+least(300,power(2,attempts))*interval '1 second' WHERE id=:i AND lease=:l
+                """)
+        .bind("i", l.event().eventId())
+        .bind("l", l.token())
+        .fetch()
+        .rowsUpdated()
+        .then();
+  }
+
+  @Override
+  public Mono<Boolean> accept(Event e) {
+    return db.sql(
+            "INSERT INTO inbox(source,id,aggregate,version) VALUES(:s,:i,:a,:v) ON CONFLICT DO"
+                + " NOTHING")
+        .bind("s", e.source())
+        .bind("i", e.eventId())
+        .bind("a", e.aggregateId())
+        .bind("v", e.aggregateVersion())
+        .fetch()
+        .rowsUpdated()
+        .map(n -> n == 1);
+  }
+
+  @Override
+  public Mono<Void> retry(UUID id) {
+    return db.sql("UPDATE outbox SET attempts=0,dead=false,due=now() WHERE id=:i AND dead")
+        .bind("i", id)
+        .fetch()
+        .rowsUpdated()
+        .then();
+  }
+
+  @Override
+  public Mono<Long> oldest() {
+    return db.sql("SELECT coalesce(extract(epoch FROM now()-min(created)),0)::bigint FROM outbox")
+        .map(r -> r.get(0, Long.class))
+        .one();
+  }
+}

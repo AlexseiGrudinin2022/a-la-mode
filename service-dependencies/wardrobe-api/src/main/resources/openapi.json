@@ -1,0 +1,95 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "wardrobe",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/internal/v1/items": {
+      "get": {
+        "tags": [
+          "Wardrobe"
+        ],
+        "operationId": "wardrobe",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "demo",
+            "required": true,
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query"
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Item": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "style": {
+            "type": "string"
+          },
+          "favorite": {
+            "type": "boolean"
+          },
+          "demo": {
+            "type": "boolean"
+          },
+          "photoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "presentation": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "string"
+          }
+        }
+      },
+      "Page": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,222 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "outfit",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/internal/v1/settings": {
+      "get": {
+        "tags": [
+          "Outfit"
+        ],
+        "operationId": "settings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Category": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "WeatherRules": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "season": {
+            "type": "string"
+          },
+          "temperature": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cold": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cool": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mild": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "winter": {
+            "type": "string"
+          },
+          "spring": {
+            "type": "string"
+          },
+          "summer": {
+            "type": "string"
+          },
+          "autumn": {
+            "type": "string"
+          }
+        }
+      },
+      "EventRule": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "styles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "colors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "required": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "optional": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "accessories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "weather": {
+            "type": "boolean"
+          },
+          "layer": {
+            "type": "boolean"
+          },
+          "tip": {
+            "type": "string"
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "automatic": {
+            "type": "boolean"
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "Offer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Settings": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            }
+          },
+          "weather": {
+            "$ref": "#/components/schemas/WeatherRules"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventRule"
+            }
+          },
+          "offers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Offer"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "registration": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

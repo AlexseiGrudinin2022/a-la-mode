@@ -1,16 +1,31 @@
-# Дополнение к docker-compose.yml для запуска образов из GitHub Packages.
+# Дополнение для запуска готовых образов.
 services:
-  backend:
-    image: ghcr.io/alexseigrudinin2022/a-la-mode-backend:${CHANNEL:-master}
+  auth-service:
+    image: ghcr.io/alexseigrudinin2022/a-la-mode-auth-service:${CHANNEL:-develop}
+  wardrobe-service:
+    image: ghcr.io/alexseigrudinin2022/a-la-mode-wardrobe-service:${CHANNEL:-develop}
+  media-service:
+    image: ghcr.io/alexseigrudinin2022/a-la-mode-media-service:${CHANNEL:-develop}
+  outfit-service:
+    image: ghcr.io/alexseigrudinin2022/a-la-mode-outfit-service:${CHANNEL:-develop}
+  shopping-service:
+    image: ghcr.io/alexseigrudinin2022/a-la-mode-shopping-service:${CHANNEL:-develop}
+  weather-service:
+    image: ghcr.io/alexseigrudinin2022/a-la-mode-weather-service:${CHANNEL:-develop}
     volumes:
-      - model-cache:/app/models
       - climate-cache:/app/src/main/resources
     healthcheck:
       start_period: 15m
+  ai-service:
+    image: ghcr.io/alexseigrudinin2022/a-la-mode-ai-service:${CHANNEL:-develop}
+    volumes:
+      - model-cache:/app/models
+    healthcheck:
+      start_period: 15m
+  api-gateway:
+    image: ghcr.io/alexseigrudinin2022/a-la-mode-api-gateway:${CHANNEL:-develop}
   nginx:
-    environment:
-      CLIENT_CHANNEL: ${CHANNEL:-master}
-    image: ghcr.io/alexseigrudinin2022/a-la-mode-frontend:${CHANNEL:-master}
+    image: ghcr.io/alexseigrudinin2022/a-la-mode-frontend:${CHANNEL:-develop}
 
 volumes:
   model-cache:

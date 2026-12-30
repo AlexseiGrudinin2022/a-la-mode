@@ -8,7 +8,7 @@
 
 [Все выпуски и контрольные суммы](https://github.com/AlexseiGrudinin2022/a-la-mode/releases)
 
-[Руководство пользователя](03-user-guide-v1.6.pdf) · [Макеты и архитектура](02-design-architecture.pdf) · [Разработка и эксплуатация](01-development.pdf)
+[Руководство пользователя](03-user-guide-v2.0.pdf) · [Макеты и архитектура](02-design-architecture.pdf) · [Разработка и эксплуатация](01-development.pdf)
 
 <p align="center">
   <img src="Catalog-Hoodie.jpg" height="245" alt="Серая толстовка после обработки">
@@ -49,7 +49,7 @@
 
 ## Быстрый запуск
 
-**При обновлении с версии 1.6.0 и ниже** сначала [перенесите данные](#storage-upgrade), если используете именованные тома Docker. Пустая папка создаёт новый гардероб.
+**Версия 2.0 использует новую базу и новое хранилище.** При переходе с 1.x создаются пустые аккаунты и гардеробы. Старые каталоги остаются на диске. Автоматического переноса данных нет.
 
 Понадобятся Docker с Compose v2 и интернет для первой сборки. [Скачайте ZIP с GitHub](https://github.com/AlexseiGrudinin2022/a-la-mode/archive/refs/heads/develop.zip), распакуйте и откройте терминал в папке с `docker-compose.yml`. Также можно клонировать [репозиторий](https://github.com/AlexseiGrudinin2022/a-la-mode.git).
 
@@ -68,7 +68,7 @@ docker compose up -d --build --wait
 docker compose ps
 ```
 
-Откройте **[гардероб](http://127.0.0.1:8080/)**. После запуска все четыре сервиса должны иметь статус `healthy`. При регистрации создаётся посетитель с отдельным гардеробом. Изменение `.env` не сбрасывает пароль существующего администратора.
+Откройте **[гардероб](http://127.0.0.1:8080/)**. После запуска все 11 контейнеров должны иметь статус `healthy`. При регистрации создаётся посетитель с отдельным гардеробом. Изменение `.env` не сбрасывает пароль существующего администратора.
 
 ## Доступ и данные
 
@@ -76,7 +76,7 @@ docker compose ps
 |---|---|
 | Nginx | [Сайт](http://127.0.0.1/) · [Готовность](http://127.0.0.1:8080/api/health) · [OpenAPI](http://127.0.0.1:8080/api/openapi) |
 | MinIO | [Консоль](http://127.0.0.1:9001/) и S3 на порту 9000 доступны только с ПК. В Object Browser откройте `wardrobe/users/<id>/photos` |
-| PostgreSQL | `docker compose exec db psql -U lookbook -d lookbook`. История фотографий доступна в представлении `photo_history` |
+| PostgreSQL | `docker compose exec db psql -U lookbook -d lookbook`. История фотографий доступна в представлении `media.photo_history` |
 
 **С телефона** подключитесь к той же сети Wi-Fi и откройте `http://<IPv4 компьютера>:8080`. Разрешите локальную сеть в VPN. Для `lika.mistress` добавьте в DNS роутера запись A на адрес компьютера. Используйте HTTP только в доверенной сети. Для геолокации на телефоне нужен HTTPS, город можно выбрать вручную.
 
@@ -84,36 +84,7 @@ docker compose ps
 
 ## Где хранятся данные
 
-Docker создаёт папки автоматически. Имя проекта по умолчанию — `lookbook`.
-
-| Папка | Содержимое |
-|---|---|
-| `db/lookbook/postgresql/` | PostgreSQL 16, аккаунты, вещи, образы, настройки и история |
-| `db/lookbook/minio/` | Фотографии и служебные файлы MinIO |
-
-`docker compose down` и `docker compose down -v` сохраняют эти папки. При запуске с `-p другое-имя` Compose использует отдельный каталог. Не редактируйте файлы вручную. Папка `db/` исключена из Git, поэтому при переносе на другой компьютер нужна резервная копия.
-
-<a id="storage-upgrade"></a>
-<details>
-<summary>Переход с именованных томов PostgreSQL 16 и MinIO в PowerShell</summary>
-
-Выполните один раз до первого запуска новой версии для стандартного проекта. Остановите прежнюю версию без `-v`. Если уже есть папка `db/lookbook`, сначала выясните, какой набор данных нужен. Команды читают прежние тома и оставляют их на месте.
-
-```powershell
-docker compose down --timeout 120
-if ($LASTEXITCODE -ne 0) { throw 'Проверьте остановку контейнеров' }
-docker volume inspect lookbook_wardrobe lookbook_pictures | Out-Null
-if ($LASTEXITCODE -ne 0 -or (Test-Path db/lookbook)) { throw 'Проверьте тома и папку назначения' }
-$stage = New-Item -ItemType Directory -Path db/transfer
-if (!$stage) { throw 'Нужна новая папка db/transfer' }
-docker run --rm --network none -v lookbook_wardrobe:/pg:ro -v lookbook_pictures:/s3:ro -v "$($stage.FullName):/out" postgres:16-alpine sh -ec 'test "$(cat /pg/PG_VERSION)" = 16 && test ! -f /pg/postmaster.pid && test -d /s3/.minio.sys && cp -a /pg /out/postgresql && cp -a /s3 /out/minio && diff -qr /pg /out/postgresql && diff -qr /s3 /out/minio'
-if ($LASTEXITCODE -ne 0) { throw 'Копирование не завершено. Исходные тома сохранены' }
-Rename-Item -LiteralPath db/transfer -NewName lookbook
-```
-
-Запустите приложение по инструкции выше и проверьте свои фотографии. Перенос рассчитан на ту же платформу и версию PostgreSQL.
-
-</details>
+По умолчанию в `db/lookbook/v2/` находятся каталоги `postgresql`, `minio` и `keys`. Для другой установки задайте имя проекта через `docker compose -p имя`. Пароли ролей и ключ связи между сервисами генерируются при создании базы. Для резервной копии остановите установку через `docker compose down`, скопируйте весь каталог `v2` вместе с закрытым файлом `.env` в безопасное место и выполните `docker compose up -d`.
 
 ## Конструктор событий
 
@@ -124,46 +95,18 @@ Rename-Item -LiteralPath db/transfer -NewName lookbook
 3. В «Покупках» отметьте товары в порядке приоритета. Ссылки и лимит задаются в разделе «Товары Ozon».
 4. В «Доступе» выберите всех или конкретные аккаунты. Для личного события отметьте только свой логин. Нажмите **Сохранить**, затем **Собрать образ**.
 
-Администраторы видят все настройки. У остальных пользователей в подборе появятся только разрешённые события. Настройки хранятся в PostgreSQL в `app_settings.payload`. После удаления события сохранённые вещи и коллаж остаются у владельца.
+Администраторы видят все настройки. У остальных пользователей в подборе появятся только разрешённые события. Настройки хранятся в PostgreSQL в `outfit.settings.payload`. После удаления события сохранённые вещи и коллаж остаются у владельца.
 
-## Обновление и сборки
+## Обновление и проверки
 
-[GitHub Actions](https://github.com/AlexseiGrudinin2022/a-la-mode/actions/workflows/build.yml) проверяет изменённые компоненты при запросе на слияние. После попадания кода в `develop` или `master` публикуются затронутые Docker-образы и выпуски клиентов. У `develop` предварительные выпуски, у `master` стабильные. [Как устроена сборка и как обновить сервер](clients/README.md).
-
-После обновления сервера нажмите **Обновить** в приложении. Новый APK или EXE понадобится только для изменений самого клиента.
-
-## Разработка
-
-[План перехода на реактивные сервисы](TODO.md) содержит этапы работ, карту исходного кода и проверки для чистого клона. Ниже описана текущая версия приложения.
-
-Клиент использует React 19 и TypeScript, сервер — Spring Boot 3.5, Java 21, Maven и PostgreSQL 16. Зависимости устанавливаются внутри Docker. Полная пересборка запускает JUnit, Checkstyle, PMD, Vitest и проверку типов.
-
-```sh
-docker compose build --no-cache backend nginx
-docker compose up -d --wait
-```
-
-SQL-миграции Flyway находятся в [db/migration](backend/src/main/resources/db/migration). Скрипты в `common` общие для обеих СУБД. При запуске сервер добавляет `postgresql`, а интеграционные тесты — `h2`.
-
-<details>
-<summary>Резервная копия в PowerShell</summary>
-
-Для стандартного проекта `lookbook` выполните команды в корне. Сохраните оба файла из новой папки и соответствующий `.env` в защищённом месте.
-
-```powershell
-$backup = New-Item -ItemType Directory -Path "backups/$(Get-Date -Format yyyyMMdd-HHmmss)"
-docker compose stop backend
-docker compose exec -T db pg_dump -U lookbook -d lookbook -Fc -f /tmp/wardrobe.dump
-docker compose cp db:/tmp/wardrobe.dump "$($backup.FullName)/wardrobe.dump"
-docker compose stop minio
-tar.exe -czf "$($backup.FullName)/pictures.tar.gz" -C db/lookbook/minio .
-docker compose up -d --wait
-```
-
-</details>
+- После обновления репозитория выполните `docker compose up -d --build --wait`. Для запуска готовых образов и сборки клиентов см. [инструкции](clients/README.md).
+- [Карта кода и проверок](TODO.md) · [Модули Maven](pom.xml) · [CI/CD](.github/workflows/build.yml) · [Исходники PDF](docs/build.py).
+- `docker build --target build .` выполняет Maven clean verify. Для отдельного модуля добавьте `--build-arg "MAVEN_ARGS=-pl services/ai-service -am clean verify"` перед точкой. Команда `docker compose build nginx` проверяет React.
+- Диагностика конкретного сервиса доступна через `docker compose logs --tail 100 media-service`. Если обработка снимка временно недоступна, попробуйте повторить загрузку позже. Подходящий сценарий повторно выполняется без AI.
+- Неотправленные сообщения об удалении видны в `wardrobe.outbox`. После устранения причины сбоя администратор БД может повторить одно окончательно отклонённое сообщение через `UPDATE wardrobe.outbox SET dead=false, attempts=0, due=now() WHERE dead AND id='<UUID сообщения>'`. Повтор безопасен благодаря уникальному ключу на стороне получателя.
 
 ## Источники данных
 
-- [Модели и их лицензии](backend/models/README.md). Docker использует готовые ONNX из Git LFS или загружает недостающие файлы при сборке.
+- [Модели и их лицензии](services/ai-service/models/README.md). Docker использует готовые ONNX из Git LFS или загружает недостающие файлы при сборке.
 - Поиск города использует выборку названий и координат из [GeoNames cities15000](https://download.geonames.org/export/dump/) по [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - При первой сборке сервер получает средние температуры [WorldClim 2.1](https://www.worldclim.org/data/worldclim21.html) за 1970–2000 годы. Fick & Hijmans, 2017, [WorldClim 2](https://doi.org/10.1002/joc.5086). [Условия WorldClim](https://worldclim.org/about.html) требуют предварительного разрешения на распространение данных и коммерческое использование. Образ для локального запуска содержит эти данные и не предназначен для публикации. Вариант для GitHub Packages скачивает их только при первом запуске на вашем сервере.

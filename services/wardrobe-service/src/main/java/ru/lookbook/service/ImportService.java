@@ -1,0 +1,140 @@
+package ru.lookbook.service;
+
+import java.util.List;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.reactive.TransactionalOperator;
+import org.springframework.web.server.ResponseStatusException;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import ru.contract.media.model.Attachment;
+import ru.contract.media.model.Receipt;
+import ru.contract.media.model.Reservation;
+import ru.lookbook.dto.Dto;
+import ru.lookbook.entity.Garment;
+import ru.lookbook.entity.Operation;
+import ru.lookbook.repository.GarmentRepository;
+import ru.lookbook.repository.OperationRepository;
+import ru.platform.Json;
+import ru.platform.Peer;
+
+/** Долговечный запрос к медиа. Сетевой вызов всегда вне транзакции гардероба. */
+@Service
+@RequiredArgsConstructor
+@lombok.extern.slf4j.Slf4j
+class ImportService {
+  private final OperationRepository operations;
+  private final GarmentRepository garments;
+  private final TransactionalOperator tx;
+  private final Json json;
+  private final Peer peer;
+
+  private record Change(Garment garment, UUID draft, Integer sample) {}
+
+  Mono<List<Garment>> submit(long owner, List<Dto.Edit> edits, Garment existing, boolean demo) {
+    List<Change> changes = new java.util.ArrayList<>();
+    for (var edit : edits) {
+      changes.add(
+          new Change(
+              garment(owner, edit, existing, demo),
+              edit.draft(),
+              demo ? edits.size() - changes.size() : null));
+    }
+    var id = existing == null ? null : existing.id();
+    var key =
+        demo
+            ? "demo"
+            : id
+                + "-"
+                + edits.stream()
+                    .map(e -> String.valueOf(e.draft()))
+                    .collect(java.util.stream.Collectors.joining(","));
+    var check =
+        id == null
+            ? Mono.empty()
+            : garments
+                .selected(owner, List.of(id))
+                .singleOrEmpty()
+                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND)));
+    return operations
+        .lock(owner)
+        .then(check)
+        .then(operations.start(owner, key, id, json.write(changes)))
+        .as(tx::transactional)
+        .onErrorMap(
+            org.springframework.dao.DuplicateKeyException.class,
+            e -> new ResponseStatusException(HttpStatus.CONFLICT, "Сохранение уже выполняется."))
+        .flatMap(this::resume);
+  }
+
+  Garment garment(long owner, Dto.Edit edit, Garment old, boolean demo) {
+    var presentation =
+        old != null && edit.presentation() == null && edit.kind() == old.kind()
+            ? old.presentation()
+            : edit.presentation();
+    return new Garment(
+        old == null ? null : old.id(),
+        owner,
+        demo,
+        old == null ? UUID.randomUUID() : old.photoId(),
+        edit.name().strip(),
+        edit.kind(),
+        edit.color(),
+        edit.style(),
+        PresentationPolicy.choice(edit.kind(), presentation, demo),
+        edit.categoryId(),
+        edit.favorite());
+  }
+
+  private Mono<List<Garment>> resume(Operation op) {
+    if (op.changes() == null) {
+      return garments.result(op).collectList();
+    }
+    var changes = List.of(json.read(op.changes(), Change[].class));
+    var files =
+        changes.stream()
+            .map(c -> new Attachment().photo(c.garment.photoId()).draft(c.draft).sample(c.sample))
+            .toList();
+    var request = new Reservation().operation(op.id()).files(files);
+    return peer.post(
+            "media-service", "/internal/v1/reservations", op.owner(), request, Receipt.class)
+        .filter(receipt -> op.id().equals(receipt.getOperation()))
+        .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.BAD_GATEWAY)))
+        .onErrorResume(
+            ResponseStatusException.class,
+            e ->
+                e.getStatusCode().is4xxClientError()
+                    ? operations.abort(op.id()).then(Mono.error(e))
+                    : Mono.error(e))
+        .flatMap(
+            receipt ->
+                operations
+                    .finish(op.id())
+                    .flatMapMany(
+                        first ->
+                            first
+                                ? Flux.fromIterable(changes)
+                                    .concatMap(c -> garments.save(c.garment, op.id()))
+                                : garments.result(op))
+                    .collectList()
+                    .as(tx::transactional));
+  }
+
+  @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 20000)
+  Mono<Void> recover() {
+    return Flux.defer(operations::pending)
+        .collectList()
+        .flatMapIterable(list -> list)
+        .concatMap(
+            op ->
+                resume(op)
+                    .onErrorResume(
+                        e -> {
+                          log.warn("Ошибка повторного сохранения {}", op.id());
+                          return Mono.empty();
+                        }))
+        .then();
+  }
+}

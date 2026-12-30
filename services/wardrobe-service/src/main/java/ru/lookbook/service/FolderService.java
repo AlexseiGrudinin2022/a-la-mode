@@ -1,0 +1,98 @@
+package ru.lookbook.service;
+
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.reactive.TransactionalOperator;
+import org.springframework.web.server.ResponseStatusException;
+import reactor.core.publisher.Mono;
+import ru.lookbook.dto.Dto;
+import ru.lookbook.dto.Dto.Category;
+import ru.lookbook.dto.Dto.Folders;
+import ru.lookbook.dto.Dto.Settings;
+import ru.lookbook.entity.FolderState;
+import ru.lookbook.repository.FolderRepository;
+import ru.lookbook.repository.GarmentRepository;
+import ru.platform.Json;
+import ru.platform.Peer;
+
+/** Наследование категорий, личные правки и снятие недействительных назначений. */
+@Service
+@RequiredArgsConstructor
+public class FolderService {
+  private final FolderRepository folders;
+  private final GarmentRepository garments;
+  private final Peer peer;
+  private final Json json;
+  private final TransactionalOperator tx;
+
+  Mono<Settings> settings(long owner) {
+    return peer.get("outfit-service", "/internal/v1/settings", owner, Settings.class);
+  }
+
+  private Folders read(Settings rules, FolderState state) {
+    boolean inherited = state.categories() == null;
+    return new Folders(
+        state.revision() + "-" + (inherited ? rules.revision().toString() : "personal"),
+        inherited,
+        inherited ? rules.categories() : List.of(json.read(state.categories(), Category[].class)));
+  }
+
+  Mono<Folders> current(long owner, Settings rules) {
+    return folders.current(owner).map(f -> read(rules, f));
+  }
+
+  Mono<Void> check(long owner, List<Dto.Edit> edits) {
+    var ids = edits.stream().map(Dto.Edit::categoryId).filter(java.util.Objects::nonNull).toList();
+    if (ids.isEmpty()) {
+      return Mono.empty();
+    }
+    return settings(owner)
+        .flatMap(r -> current(owner, r))
+        .filter(f -> f.categories().stream().map(Category::id).toList().containsAll(ids))
+        .switchIfEmpty(Mono.error(conflict()))
+        .then();
+  }
+
+  private ResponseStatusException conflict() {
+    return new ResponseStatusException(
+        HttpStatus.CONFLICT, "Категории изменились. Обновите страницу.");
+  }
+
+  public Mono<Folders> change(long owner, Folders edit) {
+    return settings(owner)
+        .flatMap(
+            rules ->
+                folders
+                    .current(owner)
+                    .flatMap(
+                        state -> {
+                          var old = read(rules, state);
+                          if (!edit.version().equals(old.version())) {
+                            throw conflict();
+                          }
+                          var next =
+                              edit.inherited()
+                                  ? rules.categories()
+                                  : SettingsValidationService.categories(
+                                      edit.categories(), old.categories());
+                          var removed =
+                              old.categories().stream()
+                                  .map(Category::id)
+                                  .filter(id -> next.stream().noneMatch(c -> id.equals(c.id())))
+                                  .toList();
+
+                          return folders
+                              .change(
+                                  owner, state.revision(), edit.inherited() ? "" : json.write(next))
+                              .switchIfEmpty(Mono.error(conflict()))
+                              .flatMap(
+                                  updated ->
+                                      garments
+                                          .reset(owner, removed)
+                                          .thenReturn(read(rules, updated)));
+                        })
+                    .as(tx::transactional));
+  }
+}
