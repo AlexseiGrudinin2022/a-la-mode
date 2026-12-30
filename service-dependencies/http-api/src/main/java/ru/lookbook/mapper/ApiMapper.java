@@ -53,6 +53,9 @@ public interface ApiMapper {
   /** Собирает ответ API для структуры {@code Product}. */
   Model.Product model(Dto.Product value);
 
+  /** Возвращает предложения магазина и признаки способа подбора. */
+  Model.Matches model(Dto.Matches value);
+
   /** Собирает ответ API для структуры {@code Weather}. */
   Model.Weather model(Dto.Weather value);
 

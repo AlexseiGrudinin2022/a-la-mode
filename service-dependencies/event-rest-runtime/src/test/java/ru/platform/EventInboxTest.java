@@ -12,20 +12,20 @@ import reactor.test.StepVerifier;
 class EventInboxTest {
   @Test
   void duplicateIsAcknowledgedOnlyOnce() {
-    var journal = Mockito.mock(Journal.class);
-    var handler = Mockito.mock(EventHandler.class);
-    var tx = Mockito.mock(TransactionalOperator.class);
-    var message = Event.deletion(1, 2, UUID.randomUUID(), Event.MEDIA, UUID.randomUUID());
+    final var journal = Mockito.mock(Journal.class);
+    final var handler = Mockito.mock(EventHandler.class);
+    final var tx = Mockito.mock(TransactionalOperator.class);
+    final var message = Event.deletion(1, 2, UUID.randomUUID(), Event.MEDIA, UUID.randomUUID());
     Mockito.when(tx.transactional(Mockito.<Mono<Void>>any())).thenAnswer(i -> i.getArgument(0));
     Mockito.when(journal.accept(message)).thenReturn(Mono.just(true), Mono.just(false));
     Mockito.when(handler.handle(message)).thenReturn(Mono.empty());
-    var inbox = new EventInbox(journal, handler, tx, Event.MEDIA);
+    final var inbox = new EventInbox(journal, handler, tx, Event.MEDIA);
     StepVerifier.create(inbox.receive(message)).verifyComplete();
     StepVerifier.create(inbox.receive(message)).verifyComplete();
     Mockito.verify(handler).handle(message);
-    var other = Event.deletion(1, 2, UUID.randomUUID(), Event.OUTFIT, UUID.randomUUID());
+    final var other = Event.deletion(1, 2, UUID.randomUUID(), Event.OUTFIT, UUID.randomUUID());
     StepVerifier.create(inbox.receive(other)).expectError(ResponseStatusException.class).verify();
-    var future =
+    final var future =
         new Event(
             message.eventId(),
             message.type(),

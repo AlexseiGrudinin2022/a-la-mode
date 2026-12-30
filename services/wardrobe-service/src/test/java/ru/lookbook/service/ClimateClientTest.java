@@ -13,9 +13,9 @@ import ru.platform.Peer;
 class ClimateClientTest {
   @Test
   void cachesOnlySuccessfulResponsesForTheSameCity() {
-    var peer = Mockito.mock(Peer.class);
-    var test = new ClimateClient(peer);
-    var data = new Dto.Weather("Paris", 6, Season.WINTER, "", 6, "NORMAL", "2026-01-03", 900);
+    final var peer = Mockito.mock(Peer.class);
+    final var test = new ClimateClient(peer);
+    final var data = new Dto.Weather("Paris", 6, Season.WINTER, "", 6, "NORMAL", "2026-01-03", 900);
     Mockito.when(
             peer.get("weather-service", "/internal/v1/normal?city=Paris", 0, Dto.Weather.class))
         .thenReturn(Mono.error(new IllegalStateException()))

@@ -16,7 +16,7 @@ public class ContractService {
   private final Peer peer;
   private final ObjectMapper json;
 
-  public Mono<JsonNode> merge(java.util.Collection<String> services) {
+  public Mono<JsonNode> merge(final java.util.Collection<String> services) {
     return Flux.fromIterable(services)
         .distinct()
         .flatMap(name -> peer.get(name + "-service", "/v3/api-docs", 0, ObjectNode.class), 2)
@@ -24,11 +24,11 @@ public class ContractService {
         .collectList()
         .map(
             docs -> {
-              var out = json.createObjectNode().put("openapi", "3.0.1");
+              final var out = json.createObjectNode().put("openapi", "3.0.1");
               out.putObject("info").put("title", "À la Mode").put("version", "2.0");
-              var paths = out.putObject("paths");
-              var types = out.putObject("components").putObject("schemas");
-              for (var doc : docs) {
+              final var paths = out.putObject("paths");
+              final var types = out.putObject("components").putObject("schemas");
+              for (final var doc : docs) {
                 doc.path("paths")
                     .fields()
                     .forEachRemaining(

@@ -1,6 +1,5 @@
 package ru.lookbook.service;
 
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -25,8 +24,8 @@ import ru.lookbook.dto.Dto.WeatherRules;
 final class SettingsValidationService {
 
   /** Нормализует отображаемое название и проверяет допустимость. */
-  static String name(String value) {
-    String cleaned = value.replaceAll("(?U)\\s+", " ").strip();
+  static String name(final String value) {
+    final String cleaned = value.replaceAll("(?U)\\s+", " ").strip();
     check(
         !cleaned.isEmpty() && cleaned.codePoints().noneMatch(Character::isISOControl),
         "Укажите название.");
@@ -34,14 +33,14 @@ final class SettingsValidationService {
   }
 
   /** Отклоняет запрос с заданным пояснением при нарушении условия. */
-  static void check(boolean ok, String message) {
+  static void check(final boolean ok, final String message) {
     if (!ok) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
   }
 
   /** Проверяет порядок температурных границ. */
-  static WeatherRules weather(WeatherRules w) {
+  static WeatherRules weather(final WeatherRules w) {
     check(
         w.cold() >= Limits.TEMP_MIN
             && w.cold() < w.cool()
@@ -50,7 +49,7 @@ final class SettingsValidationService {
             && w.warm() < Limits.TEMP_MAX,
         "Границы должны возрастать от %d до %+d °C."
             .formatted(Limits.TEMP_MIN, Limits.TEMP_MAX - 1));
-    var city = w.city().strip();
+    final var city = w.city().strip();
     check(city.isEmpty() || city.length() >= 2, "Укажите город целиком.");
     check(
         city.isEmpty() || (w.temperature() == null && w.season() == null),
@@ -70,57 +69,44 @@ final class SettingsValidationService {
   }
 
   /** Проверяет названия, уникальность и состав категорий. */
-  static List<Category> categories(List<Category> edits, List<Category> previous) {
-    var known = new HashSet<String>();
+  static List<Category> categories(final List<Category> edits, final List<Category> previous) {
+    final var known = new HashSet<String>();
     previous.forEach(c -> known.add(c.id()));
     Arrays.stream(Group.values()).forEach(g -> known.add(g.name()));
-    var used = EnumSet.noneOf(Kind.class);
-    var names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    final var used = EnumSet.noneOf(Kind.class);
+    final var names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
     names.add("Все вещи");
-    var result = new ArrayList<Category>();
-    for (var c : edits) {
-      String label = name(c.name());
+    final var result = new ArrayList<Category>();
+    for (final var c : edits) {
+      final String label = name(c.name());
       check(names.add(label), "Категория с таким названием уже есть.");
-      String id = c.id();
-      if (id == null) {
-        id = UUID.randomUUID().toString();
-      } else {
+      final String id = c.id() == null ? UUID.randomUUID().toString() : c.id();
+      if (c.id() != null) {
         check(known.remove(id), "Неизвестный или повторяющийся идентификатор категории.");
       }
-      for (var kind : c.kinds()) {
+      for (final var kind : c.kinds()) {
         check(used.add(kind), "Тип «" + kind.label + "» уже назначен другой категории.");
       }
       result.add(new Category(id, label, c.icon(), c.kinds()));
     }
-    return result;
+    return List.copyOf(result);
   }
 
-  /** Проверяет идентификаторы и адреса рекомендуемых товаров. */
-  static List<Offer> offers(List<Offer> edits, Settings defaults) {
-    var ids = new HashSet<String>();
+  /** Проверяет идентификаторы и дополнительные слова поисковых запросов. */
+  static List<Offer> offers(final List<Offer> edits, final Settings defaults) {
+    final var ids = new HashSet<String>();
     defaults.offers().forEach(p -> ids.add(p.id()));
-    var result = new ArrayList<Offer>();
-    for (var p : edits) {
+    final var result = new ArrayList<Offer>();
+    for (final var p : edits) {
       check(ids.remove(p.id()), "Проверьте список товаров.");
-      String link = p.url().strip();
-      check(ozon(link), "Укажите ссылку на карточку товара вида https://www.ozon.ru/product/…");
-      result.add(new Offer(p.id(), name(p.name()), link, p.enabled()));
+      final String keywords = p.keywords() == null ? "" : p.keywords().strip();
+      check(
+          !keywords.contains("://") && !p.name().contains("://"),
+          "Укажите свойства вещи без ссылки.");
+      result.add(
+          new Offer(p.id(), name(p.name()), keywords, p.budget(), p.minRating(), p.enabled()));
     }
-    check(ids.isEmpty(), "В списке отсутствуют товары.");
-    return result;
-  }
-
-  /** Разрешает ссылки на карточки товаров Ozon. */
-  static boolean ozon(String link) {
-    try {
-      var uri = URI.create(link);
-      return "https".equals(uri.getScheme())
-          && ("www.ozon.ru".equals(uri.getHost()) || "ozon.ru".equals(uri.getHost()))
-          && uri.getPort() == -1
-          && uri.getUserInfo() == null
-          && uri.normalize().getPath().matches("/product/[^/]+/?");
-    } catch (IllegalArgumentException ex) {
-      return false;
-    }
+    check(ids.isEmpty(), "В списке отсутствуют критерии поиска.");
+    return List.copyOf(result);
   }
 }

@@ -17,7 +17,7 @@ class ImageConfiguration {
   }
 
   @Bean
-  PhotoRenderingService rendering(WornRenderer worn) {
+  PhotoRenderingService rendering(final WornRenderer worn) {
     return new PhotoRenderingService(worn);
   }
 }

@@ -16,8 +16,8 @@ class Seasons {
   }
 
   /** Учитывает сдвиг сезонов между полушариями. */
-  static Season season(LocalDate date, boolean south) {
-    Month month = date.getMonth().plus(south ? HALF_YEAR : 0);
+  static Season season(final LocalDate date, final boolean south) {
+    final Month month = date.getMonth().plus(south ? HALF_YEAR : 0);
     return switch (month) {
       case DECEMBER, JANUARY, FEBRUARY -> Season.WINTER;
       case MARCH, APRIL, MAY -> Season.SPRING;
@@ -27,7 +27,7 @@ class Seasons {
   }
 
   /** Выбирает резервный город для подбора без координат. */
-  static String fallbackCity(String city) {
+  static String fallbackCity(final String city) {
     return city.isBlank() ? DEFAULT_CITY : city;
   }
 }

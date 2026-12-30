@@ -24,8 +24,8 @@ class OutfitSelectionService {
   private final SeasonalStyleService climate;
 
   /** Оценивает вещь по стилю, предпочтениям и температуре. */
-  private int score(Item item, EventRule rule, Conditions weather) {
-    int position = rule.styles().indexOf(item.style());
+  private int score(final Item item, final EventRule rule, final Conditions weather) {
+    final int position = rule.styles().indexOf(item.style());
     int points = position < 0 ? 0 : position == 0 ? FIRST_STYLE : OTHER_STYLE;
     if (item.favorite()) {
       points++;
@@ -37,21 +37,21 @@ class OutfitSelectionService {
   }
 
   /** Сохраняет дробную часть оценки, чтобы не потерять небольшую разницу между вариантами. */
-  private double harmony(List<Item> items, EventRule rule, Conditions weather) {
+  private double harmony(final List<Item> items, final EventRule rule, final Conditions weather) {
     return items.stream().mapToInt(i -> score(i, rule, weather)).average().orElse(0)
         + OutfitHarmony.score(items);
   }
 
   /** Расширяет каждый комплект одним из вариантов следующей группы. */
-  private void expand(List<List<Item>> sets, List<Item> options) {
+  private void expand(final List<List<Item>> sets, final List<Item> options) {
     if (options.isEmpty()) {
       return;
     }
-    var previous = List.copyOf(sets);
+    final var previous = List.copyOf(sets);
     sets.clear();
-    for (var base : previous) {
-      for (Item option : options) {
-        var next = new ArrayList<>(base);
+    for (final var base : previous) {
+      for (final Item option : options) {
+        final var next = new ArrayList<>(base);
         next.add(option);
         sets.add(next);
       }
@@ -59,8 +59,9 @@ class OutfitSelectionService {
   }
 
   /** Составляет подходящие комплекты и возвращает вариант по номеру. */
-  List<Item> select(List<Item> all, Dto.Plan plan, EventRule rule, Conditions weather) {
-    var grouped =
+  List<Item> select(
+      final List<Item> all, final Dto.Plan plan, final EventRule rule, final Conditions weather) {
+    final var grouped =
         all.stream()
             .filter(i -> OccasionService.accepts(rule, i))
             .filter(i -> !rule.weather() || climate.suitable(i, weather))
@@ -68,9 +69,9 @@ class OutfitSelectionService {
             .collect(Collectors.groupingBy(i -> i.kind().group));
     // Платье заменяет верх и низ. При неполном гардеробе предпочитаем готовую основу.
     var sets = new ArrayList<List<Item>>();
-    boolean separates =
+    final boolean separates =
         rule.required().contains(Group.UPPER) || rule.required().contains(Group.LOWER);
-    boolean dress = rule.required().contains(Group.DRESS);
+    final boolean dress = rule.required().contains(Group.DRESS);
     if (!dress
         && (separates
             || !grouped.containsKey(Group.DRESS)
@@ -80,7 +81,7 @@ class OutfitSelectionService {
       expand(sets, top(grouped, Group.LOWER));
     }
     if (!separates) {
-      for (var item : top(grouped, Group.DRESS)) {
+      for (final var item : top(grouped, Group.DRESS)) {
         sets.add(List.of(item));
       }
     }
@@ -88,7 +89,7 @@ class OutfitSelectionService {
       sets.add(List.of());
     }
     expand(sets, top(grouped, Group.SHOES));
-    Comparator<List<Item>> best =
+    final Comparator<List<Item>> best =
         Comparator.comparingDouble((List<Item> outfit) -> harmony(outfit, rule, weather))
             .reversed();
     sets.sort(best);
@@ -108,7 +109,7 @@ class OutfitSelectionService {
   }
 
   /** Оставляет лучшие вещи одной группы в порядке оценки. */
-  private List<Item> top(Map<Group, List<Item>> grouped, Group group) {
+  private List<Item> top(final Map<Group, List<Item>> grouped, final Group group) {
     return grouped.getOrDefault(group, List.of()).stream().limit(PER_GROUP).toList();
   }
 }

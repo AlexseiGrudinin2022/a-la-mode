@@ -13,20 +13,20 @@ class PhotoDecoder {
   private static final int MIN_SIDE = 64, MAX_PIXELS = 16_000_000, DECODE_SIDE = 1200;
 
   /** Проверяет формат и габариты до декодирования, уменьшая крупные снимки. */
-  BufferedImage decode(byte[] file) throws IOException {
+  BufferedImage decode(final byte[] file) throws IOException {
     try (var input = new java.io.ByteArrayInputStream(file);
         var stream = new MemoryCacheImageInputStream(input)) {
-      var readers = ImageIO.getImageReaders(stream);
+      final var readers = ImageIO.getImageReaders(stream);
       if (readers.hasNext()) {
-        var reader = readers.next();
+        final var reader = readers.next();
         try {
           reader.setInput(stream);
-          int w = reader.getWidth(0), h = reader.getHeight(0);
+          final int w = reader.getWidth(0), h = reader.getHeight(0);
           if (Math.min(w, h) >= MIN_SIDE
               && (long) w * h <= MAX_PIXELS
               && List.of("JPEG", "PNG").contains(reader.getFormatName().toUpperCase(Locale.ROOT))) {
-            var param = reader.getDefaultReadParam();
-            int step = Math.max(1, Math.max(w, h) / DECODE_SIDE);
+            final var param = reader.getDefaultReadParam();
+            final int step = Math.max(1, Math.max(w, h) / DECODE_SIDE);
             param.setSourceSubsampling(step, step, 0, 0);
             return reader.read(0, param);
           }
@@ -34,7 +34,7 @@ class PhotoDecoder {
           reader.dispose();
         }
       }
-    } catch (javax.imageio.IIOException ignored) {
+    } catch (final javax.imageio.IIOException ignored) {
       // Скрываем детали ошибки декодирования от клиента.
     }
     throw new ImageFailure(

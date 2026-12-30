@@ -17,7 +17,9 @@ class YandexApiService {
   private final String key;
 
   YandexApiService(
-      WebClient http, WeatherSettings settings, @Value("${YANDEX_WEATHER_KEY:}") String key) {
+      final WebClient http,
+      final WeatherSettings settings,
+      @Value("${YANDEX_WEATHER_KEY:}") final String key) {
     this.http = http;
     this.settings = settings;
     this.key = key.strip();
@@ -27,7 +29,7 @@ class YandexApiService {
     return !key.isBlank();
   }
 
-  Mono<Integer> read(double lat, double lon) {
+  Mono<Integer> read(final double lat, final double lon) {
     return http.post()
         .uri(settings.getApiUrl())
         .header("X-Yandex-Weather-Key", key)

@@ -13,12 +13,12 @@ import ru.platform.Peer;
 class WardrobeClient {
   private final Peer peer;
 
-  Mono<List<Dto.Item>> all(long owner, boolean demo) {
+  Mono<List<Dto.Item>> all(final long owner, final boolean demo) {
     return peer.get("wardrobe-service", "/internal/v1/items?demo=" + demo, owner, Dto.Page.class)
         .map(Dto.Page::items);
   }
 
-  Mono<List<Dto.Item>> selected(long owner, List<Long> ids) {
+  Mono<List<Dto.Item>> selected(final long owner, final List<Long> ids) {
     return peer.post("wardrobe-service", "/internal/v1/selected", owner, ids, Dto.Item[].class)
         .map(java.util.Arrays::asList);
   }

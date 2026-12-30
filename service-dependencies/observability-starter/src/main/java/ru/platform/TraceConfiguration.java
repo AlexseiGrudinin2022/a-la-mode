@@ -16,7 +16,7 @@ public class TraceConfiguration {
   @ConditionalOnMissingBean
   WebFilter requestTracing() {
     return (exchange, chain) -> {
-      String id = java.util.UUID.randomUUID().toString();
+      final String id = java.util.UUID.randomUUID().toString();
       exchange.getResponse().getHeaders().set("X-Request-ID", id);
       return chain.filter(exchange).contextWrite(c -> c.put("requestId", id));
     };

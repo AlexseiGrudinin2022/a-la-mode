@@ -30,21 +30,21 @@ public class InstanceDetector {
       Comparator.comparingInt(BitSet::cardinality).reversed();
 
   /** Выделяет и сортирует самостоятельные области с подавлением повторов. */
-  Frame detect(ModelSessions models, BufferedImage input) throws OrtException {
-    var area = InstanceService.layout(input);
-    int x = area.x(), y = area.y(), w = area.w(), h = area.h();
-    int[] rgb = InstanceService.pixels(input, area);
-    int min = Math.max(100, w * h / 650);
-    var instances = predict(models, rgb, x, y, w, h, min);
-    var foreground = InstanceService.flatForeground(rgb, x, y, w, h);
-    List<BitSet> masks = new ArrayList<>();
+  Frame detect(final ModelSessions models, final BufferedImage input) throws OrtException {
+    final var area = InstanceService.layout(input);
+    final int x = area.x(), y = area.y(), w = area.w(), h = area.h();
+    final int[] rgb = InstanceService.pixels(input, area);
+    final int min = Math.max(100, w * h / 650);
+    final var instances = predict(models, rgb, x, y, w, h, min);
+    final var foreground = InstanceService.flatForeground(rgb, x, y, w, h);
+    final List<BitSet> masks = new ArrayList<>();
     if (foreground != null) {
       // Сохраняем вещь целиком, даже если сеть дополнительно нашла рукава или пуговицы.
-      for (var component : InstanceService.components(foreground, min)) {
-        var parts = new ArrayList<BitSet>();
-        for (var detected : instances) {
-          var inside = InstanceService.intersection(component, detected);
-          double minimumShare = component.cardinality() > w * h * .24 ? .05 : .105;
+      for (final var component : InstanceService.components(foreground, min)) {
+        final var parts = new ArrayList<BitSet>();
+        for (final var detected : instances) {
+          final var inside = InstanceService.intersection(component, detected);
+          final double minimumShare = component.cardinality() > w * h * .24 ? .05 : .105;
           if (inside.cardinality() < Math.max(min, component.cardinality() * minimumShare)
               || inside.cardinality() < detected.cardinality() * .58
               || inside.cardinality() > component.cardinality() * .88) {
@@ -58,11 +58,11 @@ public class InstanceDetector {
           masks.add(component);
           continue;
         }
-        var remainder = (BitSet) component.clone();
-        for (var part : parts) {
+        final var remainder = (BitSet) component.clone();
+        for (final var part : parts) {
           part.and(remainder);
           InstanceService.trimContrast(part, rgb);
-          var contiguous =
+          final var contiguous =
               InstanceService.components(
                   (BitSet) part.clone(), Math.max(14, part.cardinality() / 22));
           part.clear();
@@ -72,17 +72,17 @@ public class InstanceDetector {
             masks.add(part);
           }
         }
-        for (var fragment :
+        for (final var fragment :
             InstanceService.components(remainder, Math.max(min, component.cardinality() / 12))) {
           masks.add(fragment);
         }
       }
     } else {
-      for (var mask : instances) {
+      for (final var mask : instances) {
         if (masks.stream().anyMatch(prev -> InstanceService.overlap(prev, mask) > MAX_OVERLAP)) {
           continue;
         }
-        for (var prev : masks) {
+        for (final var prev : masks) {
           mask.andNot(prev);
         }
         if (mask.cardinality() >= min) {
@@ -90,7 +90,7 @@ public class InstanceDetector {
         }
       }
     }
-    var regions =
+    final var regions =
         masks.stream()
             .sorted(BIGGEST)
             .map(InstanceService::region)
@@ -104,9 +104,16 @@ public class InstanceDetector {
   }
 
   /** Преобразует выход модели в маски отдельных предметов. */
-  private List<BitSet> predict(ModelSessions models, int[] rgb, int x, int y, int w, int h, int min)
+  private List<BitSet> predict(
+      final ModelSessions models,
+      final int[] rgb,
+      final int x,
+      final int y,
+      final int w,
+      final int h,
+      final int min)
       throws OrtException {
-    var tensor = new float[3 * AREA];
+    final var tensor = new float[3 * AREA];
     for (int i = 0; i < AREA; i++) {
       for (int c = 0; c < 3; c++) {
         tensor[i + c * AREA] = ((rgb[i] >> (16 - 8 * c)) & 255) / 255f;
@@ -118,48 +125,48 @@ public class InstanceDetector {
                 FloatBuffer.wrap(tensor),
                 new long[] {1, 3, SIZE, SIZE});
         var out = models.get(FASTSAM_S_MODEL).run(Map.of("images", in))) {
-      var box = ((float[][][]) out.get(0).getValue())[0];
-      var proto = ((float[][][][]) out.get(1).getValue())[0];
-      var order = new ArrayList<Integer>();
+      final var box = ((float[][][]) out.get(0).getValue())[0];
+      final var proto = ((float[][][][]) out.get(1).getValue())[0];
+      final var order = new ArrayList<Integer>();
       for (int i = 0; i < box[0].length; i++) {
         if (box[4][i] > MIN_CONFIDENCE) {
           order.add(i);
         }
       }
       order.sort(Comparator.comparingDouble(i -> -box[4][i]));
-      var results = new ArrayList<BitSet>();
-      for (int index : order) {
+      final var results = new ArrayList<BitSet>();
+      for (final int index : order) {
         if (results.size() >= MAX_PROPOSALS) {
           break;
         }
-        int l = Math.max(x, (int) (box[0][index] - box[2][index] / 2) - 2);
-        int t = Math.max(y, (int) (box[1][index] - box[3][index] / 2) - 2);
-        int r = Math.min(x + w, (int) (box[0][index] + box[2][index] / 2) + 2);
-        int b = Math.min(y + h, (int) (box[1][index] + box[3][index] / 2) + 2);
+        final int l = Math.max(x, (int) (box[0][index] - box[2][index] / 2) - 2);
+        final int t = Math.max(y, (int) (box[1][index] - box[3][index] / 2) - 2);
+        final int r = Math.min(x + w, (int) (box[0][index] + box[2][index] / 2) + 2);
+        final int b = Math.min(y + h, (int) (box[1][index] + box[3][index] / 2) + 2);
         if ((r - l) * (b - t) < min || (r - l) * (b - t) > w * h * .9) {
           continue;
         }
         // Восстанавливаем маску из прототипов и применяем билинейную интерполяцию.
-        float[] logits = new float[GRID * GRID];
+        final float[] logits = new float[GRID * GRID];
         for (int k = 0; k < PROTOTYPES; k++) {
-          float weight = box[k + 5][index];
+          final float weight = box[k + 5][index];
           for (int j = Math.max(0, t / 4 - 1); j < Math.min(GRID, b / 4 + 2); j++) {
             for (int i = Math.max(0, l / 4 - 1); i < Math.min(GRID, r / 4 + 2); i++) {
               logits[j * GRID + i] += weight * proto[k][j][i];
             }
           }
         }
-        var mask = new BitSet(AREA);
+        final var mask = new BitSet(AREA);
         for (int j = t; j < b; j++) {
-          float v = Math.clamp((j - 1.5f) / 4, 0f, GRID - 1.001f);
-          int row = (int) v * GRID;
-          float dy = v - (int) v;
+          final float v = Math.clamp((j - 1.5f) / 4, 0f, GRID - 1.001f);
+          final int row = (int) v * GRID;
+          final float dy = v - (int) v;
           for (int i = l; i < r; i++) {
-            float u = Math.clamp((i - 1.5f) / 4, 0f, GRID - 1.001f);
-            int idx = row + (int) u;
-            float dx = u - (int) u;
-            float a = logits[idx] * (1 - dx) + logits[idx + 1] * dx;
-            float d = logits[idx + GRID] * (1 - dx) + logits[idx + GRID + 1] * dx;
+            final float u = Math.clamp((i - 1.5f) / 4, 0f, GRID - 1.001f);
+            final int idx = row + (int) u;
+            final float dx = u - (int) u;
+            final float a = logits[idx] * (1 - dx) + logits[idx + 1] * dx;
+            final float d = logits[idx + GRID] * (1 - dx) + logits[idx + GRID + 1] * dx;
             if (a * (1 - dy) + d * dy > 0) {
               mask.set(j * SIZE + i);
             }
@@ -179,7 +186,7 @@ public class InstanceDetector {
       // Из вложенных предложений предпочитаем отдельные вещи общему силуэту.
       results.removeIf(
           parent -> {
-            var pieces =
+            final var pieces =
                 results.stream()
                     .filter(
                         p ->

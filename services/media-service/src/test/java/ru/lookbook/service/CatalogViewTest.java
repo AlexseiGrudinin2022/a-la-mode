@@ -17,7 +17,7 @@ import ru.lookbook.dto.Dto;
 class CatalogViewTest {
   @Test
   void tracksLongOffCenterZipButNotAShortPrint() {
-    var cloth = new int[320 * 320];
+    final var cloth = new int[320 * 320];
     Arrays.fill(cloth, 0x999999);
     for (int y = 85; y < 136; y++) {
       cloth[320 * y + 122] = 0x191919;
@@ -41,29 +41,29 @@ class CatalogViewTest {
 
   @Test
   void rendersFrontWithOriginalHueAndPreservesSource() throws Exception {
-    var service = new CatalogViewService();
-    var src = new BufferedImage(800, 800, BufferedImage.TYPE_INT_RGB);
-    var g = src.createGraphics();
+    final var service = new CatalogViewService();
+    final var src = new BufferedImage(800, 800, BufferedImage.TYPE_INT_RGB);
+    final var g = src.createGraphics();
     g.setColor(java.awt.Color.WHITE);
     g.fillRect(0, 0, 800, 800);
     g.setColor(new java.awt.Color(207, 89, 28));
     g.fillRect(130, 100, 470, 610);
     g.dispose();
-    var bytes = new ByteArrayOutputStream();
+    final var bytes = new ByteArrayOutputStream();
     ImageIO.write(src, "png", bytes);
-    var input = new Dto.Image(bytes.toByteArray(), "image/png");
+    final var input = new Dto.Image(bytes.toByteArray(), "image/png");
     assertThat(service.render(input, Presentation.PHOTO)).isSameAs(input);
     assertThat(service.render(input, Presentation.AUTO).data())
         .isEqualTo(service.render(input, Presentation.PULLOVER).data());
-    for (var shape :
+    for (final var shape :
         java.util.List.of(
             Presentation.PULLOVER, Presentation.ZIP, Presentation.TEE, Presentation.CREW)) {
-      var result = service.render(input, shape);
-      var image = ImageIO.read(new ByteArrayInputStream(result.data()));
+      final var result = service.render(input, shape);
+      final var image = ImageIO.read(new ByteArrayInputStream(result.data()));
       assertThat(image.getWidth()).isEqualTo(800);
       assertThat(image.getHeight()).isEqualTo(800);
       assertThat(image.getRGB(0, 0) & 255).isGreaterThan(248);
-      int pixel = image.getRGB(349, 438);
+      final int pixel = image.getRGB(349, 438);
       assertThat((pixel >> 16 & 255) - (pixel & 255)).isGreaterThan(90);
     }
     assertThat(input.data()).isEqualTo(bytes.toByteArray());

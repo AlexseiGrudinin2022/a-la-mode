@@ -184,6 +184,9 @@ services:
       SPRING_R2DBC_POOL_INITIAL_SIZE: 1
       SPRING_R2DBC_POOL_MAX_SIZE: 8
       SPRING_FLYWAY_URL: jdbc:postgresql://db:5432/lookbook
+      MARKET_APIFY_TOKEN: ${OZON_APIFY_TOKEN:-}
+      MARKET_DAILY_LIMIT: ${OZON_DAILY_LIMIT:-30}
+      MARKET_TTL: ${OZON_TTL:-15m}
       SPRING_R2DBC_USERNAME: shopping
       SPRING_FLYWAY_USER: shopping
   weather-service:

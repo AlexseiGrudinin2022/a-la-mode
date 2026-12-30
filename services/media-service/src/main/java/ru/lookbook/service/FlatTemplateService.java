@@ -30,21 +30,21 @@ class FlatTemplateService {
   record Shape(BitSet pixels, BitSet signature) {}
 
   /** Отбрасывает шум, обрезанные предметы, неоднозначные фоны и кадры с несколькими вещами. */
-  Shape measure(BufferedImage input) {
-    var area = InstanceService.layout(input);
-    int w = area.w(), h = area.h();
-    var rgb = InstanceService.pixels(input, area);
-    var mask = InstanceService.flatForeground(rgb, area.x(), area.y(), w, h);
+  Shape measure(final BufferedImage input) {
+    final var area = InstanceService.layout(input);
+    final int w = area.w(), h = area.h();
+    final var rgb = InstanceService.pixels(input, area);
+    final var mask = InstanceService.flatForeground(rgb, area.x(), area.y(), w, h);
     if (mask == null || mask.cardinality() < w * h * MIN_AREA) {
       return null;
     }
-    int total = mask.cardinality();
-    var regions = InstanceService.components(mask, Math.max(1, w * h / 4096));
+    final int total = mask.cardinality();
+    final var regions = InstanceService.components(mask, Math.max(1, w * h / 4096));
     if (regions.size() != 1) {
       return null;
     }
-    var pixels = regions.getFirst();
-    var r = InstanceService.region(pixels);
+    final var pixels = regions.getFirst();
+    final var r = InstanceService.region(pixels);
     if (total - pixels.cardinality() > total * MAX_NOISE
         || r.left() - area.x() < MIN_MARGIN
         || r.top() - area.y() < MIN_MARGIN
@@ -53,12 +53,12 @@ class FlatTemplateService {
         || pixels.cardinality() > r.width() * r.height() * MAX_FILL) {
       return null;
     }
-    int side = Math.max(r.width(), r.height());
-    var sample = new BitSet(GRID * GRID);
+    final int side = Math.max(r.width(), r.height());
+    final var sample = new BitSet(GRID * GRID);
     for (int y = 0; y < GRID; y++) {
       for (int x = 0; x < GRID; x++) {
-        int i = r.left() + (r.width() - side) / 2 + (2 * x + 1) * side / (2 * GRID);
-        int j = r.top() + (r.height() - side) / 2 + (2 * y + 1) * side / (2 * GRID);
+        final int i = r.left() + (r.width() - side) / 2 + (2 * x + 1) * side / (2 * GRID);
+        final int j = r.top() + (r.height() - side) / 2 + (2 * y + 1) * side / (2 * GRID);
         if (i >= 0 && i < SIZE && j >= 0 && j < SIZE && pixels.get(j * SIZE + i)) {
           sample.set(y * GRID + x);
         }
@@ -68,11 +68,11 @@ class FlatTemplateService {
   }
 
   /** Сверяет контур с результатом распознавания перед разрешением переноса на другие снимки. */
-  String signature(Shape shape, List<Result> items) {
+  String signature(final Shape shape, final List<Result> items) {
     if (shape == null || items.size() != 1) {
       return null;
     }
-    var step = items.getFirst().step();
+    final var step = items.getFirst().step();
     if (step.action() != Action.ISOLATE
         || !GROUPS.contains(step.kind().group)
         || !agrees(shape.pixels, BitSet.valueOf(step.region()))) {
@@ -82,10 +82,10 @@ class FlatTemplateService {
   }
 
   /** Не подставляет тип, если схожие контуры были распознаны по-разному. */
-  RecipeIndex match(Shape shape, List<RecipeIndex> templates) {
+  RecipeIndex match(final Shape shape, final List<RecipeIndex> templates) {
     RecipeIndex selected = null;
-    for (var entry : templates) {
-      var known = BitSet.valueOf(Base64.getDecoder().decode(entry.getSilhouette()));
+    for (final var entry : templates) {
+      final var known = BitSet.valueOf(Base64.getDecoder().decode(entry.getSilhouette()));
       if (agrees(known, shape.signature)) {
         if (selected != null && selected.getKind() != entry.getKind()) {
           return null;
@@ -97,20 +97,20 @@ class FlatTemplateService {
   }
 
   /** Повторяет операцию выделения, пересчитывая форму, рисунок и цвет на новом снимке. */
-  Result apply(BufferedImage input, Shape shape, Step step) {
+  Result apply(final BufferedImage input, final Shape shape, final Step step) {
     if (step.action() != Action.ISOLATE || !GROUPS.contains(step.kind().group)) {
       throw new IllegalArgumentException("Для этого предмета нужен новый анализ");
     }
-    var isolated = InstanceService.layout(input).isolate(input, shape.pixels);
-    var cutout = render.onWhite(isolated, render.foregroundColor(isolated));
+    final var isolated = InstanceService.layout(input).isolate(input, shape.pixels);
+    final var cutout = render.onWhite(isolated, render.foregroundColor(isolated));
     return cutout.result(step.kind(), shape.pixels);
   }
 
   /** Требует совпадения площади пересечения и объединения с небольшим допуском. */
-  private boolean agrees(BitSet first, BitSet second) {
-    var common = (BitSet) first.clone();
+  private boolean agrees(final BitSet first, final BitSet second) {
+    final var common = (BitSet) first.clone();
     common.and(second);
-    int count = common.cardinality();
+    final int count = common.cardinality();
     return count > 0
         && count >= (first.cardinality() + second.cardinality() - count) * REQUIRED_AGREEMENT;
   }

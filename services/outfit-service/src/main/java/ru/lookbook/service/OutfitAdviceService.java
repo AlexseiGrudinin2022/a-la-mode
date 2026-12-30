@@ -17,14 +17,14 @@ class OutfitAdviceService {
 
   /** Объясняет состав и отделяет рекомендации от обязательных для сохранения групп. */
   Dto.Look describe(
-      Dto.Settings rules,
-      Long id,
-      EventRule event,
-      List<Item> items,
-      List<Item> all,
-      Conditions weather) {
-    var suggestions = purchases.suggest(rules, event, items, all, weather);
-    String tip =
+      final Dto.Settings rules,
+      final Long id,
+      final EventRule event,
+      final List<Item> items,
+      final List<Item> all,
+      final Conditions weather) {
+    final var suggestions = purchases.suggest(rules, event, items, all, weather);
+    final String tip =
         weather.season() == null
             ? event.tip()
             : (climate.advice(weather, items) + " " + event.tip()).strip();

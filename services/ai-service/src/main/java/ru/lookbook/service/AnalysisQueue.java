@@ -26,11 +26,11 @@ public class AnalysisQueue {
   private final Timer timer;
 
   public AnalysisQueue(
-      PhotoDecoder decoder,
-      PhotoAnalysisService engine,
-      MeterRegistry registry,
+      final PhotoDecoder decoder,
+      final PhotoAnalysisService engine,
+      final MeterRegistry registry,
       @org.springframework.beans.factory.annotation.Value("${analysis.queue-capacity:3}")
-          int queueCapacity) {
+          final int queueCapacity) {
     this.decoder = decoder;
     this.engine = engine;
     queue =
@@ -42,14 +42,14 @@ public class AnalysisQueue {
     timer = registry.timer("analysis.duration");
   }
 
-  public Mono<Analysis> run(byte[] bytes, String mode) {
+  public Mono<Analysis> run(final byte[] bytes, final String mode) {
     return Mono.fromCallable(() -> timer.recordCallable(() -> compute(bytes, mode)))
         .subscribeOn(worker);
   }
 
-  private Analysis compute(byte[] bytes, String mode) throws IOException, OrtException {
-    var image = decoder.decode(bytes);
-    var commands =
+  private Analysis compute(final byte[] bytes, final String mode) throws IOException, OrtException {
+    final var image = decoder.decode(bytes);
+    final var commands =
         engine.analyze(image, Mode.valueOf(mode)).stream()
             .map(r -> r.step())
             .map(

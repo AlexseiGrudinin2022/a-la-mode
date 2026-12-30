@@ -38,7 +38,7 @@ public record PhotoRecipe(int version, String fingerprint, Mode mode, List<Step>
           || matte != null && matte.length != MATTE_SIDE * MATTE_SIDE) {
         throw new IllegalArgumentException("Недопустимый размер маски");
       }
-      boolean valid =
+      final boolean valid =
           switch (action) {
             case WORN -> region != null && matte == null;
             case ISOLATE -> region != null;
@@ -59,8 +59,8 @@ public record PhotoRecipe(int version, String fingerprint, Mode mode, List<Step>
         || mode != Mode.SPLIT && steps.size() != 1) {
       throw new IllegalArgumentException("Неверная версия или число команд");
     }
-    for (Step step : steps) {
-      boolean compatible =
+    for (final Step step : steps) {
+      final boolean compatible =
           switch (mode) {
             case RETOUCH -> step.action == Action.RETOUCH;
             case SINGLE -> step.action == Action.CUT;

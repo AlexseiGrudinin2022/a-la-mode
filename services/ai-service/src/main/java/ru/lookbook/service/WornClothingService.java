@@ -45,7 +45,7 @@ public class WornClothingService {
     final Kind fallback;
 
     /** Выбирает совместимую категорию вещи с учётом участка тела. */
-    Kind resolve(Kind prediction) {
+    Kind resolve(final Kind prediction) {
       // Уточняем категорию только в пределах распознанной части одежды.
       if (prediction == null) {
         return null;
@@ -79,18 +79,18 @@ public class WornClothingService {
   record Body(BitSet hidden, BitSet clothing, BitSet skinMask, boolean person) {}
 
   /** Находит признаки человека, одежды и открытой кожи. */
-  Body locate(ModelSessions models, BufferedImage input) throws OrtException {
-    var small = ImageTensor.scale(input, BODY_SIDE, BODY_SIDE);
-    int[] rgb = small.getRGB(0, 0, BODY_SIDE, BODY_SIDE, null, 0, BODY_SIDE);
-    float[] data = new float[rgb.length * 3];
+  Body locate(final ModelSessions models, final BufferedImage input) throws OrtException {
+    final var small = ImageTensor.scale(input, BODY_SIDE, BODY_SIDE);
+    final int[] rgb = small.getRGB(0, 0, BODY_SIDE, BODY_SIDE, null, 0, BODY_SIDE);
+    final float[] data = new float[rgb.length * 3];
     for (int p = 0; p < rgb.length; p++) {
       for (int c = 0; c < 3; c++) {
         data[p * 3 + c] = ((rgb[p] >> (16 - 8 * c)) & 255) / 255f;
       }
     }
-    var hidden = new BitSet(AREA);
-    var clothes = new BitSet(AREA);
-    var skinMask = new BitSet(AREA);
+    final var hidden = new BitSet(AREA);
+    final var clothes = new BitSet(AREA);
+    final var skinMask = new BitSet(AREA);
     int skin = 0, head = 0;
     try (var tensor =
             OnnxTensor.createTensor(
@@ -98,15 +98,15 @@ public class WornClothingService {
                 java.nio.FloatBuffer.wrap(data),
                 new long[] {1, BODY_SIDE, BODY_SIDE, 3});
         var result = models.get(SELFIE_MODEL).run(Map.of(BODY_INPUT, tensor))) {
-      var out = ((float[][][][]) result.get(0).getValue())[0];
+      final var out = ((float[][][][]) result.get(0).getValue())[0];
       for (int y = 0; y < BODY_SIDE; y++) {
         for (int x = 0; x < BODY_SIDE; x++) {
-          var row = out[y][x];
-          float bodyScore = Math.max(row[1], Math.max(row[2], row[3]));
-          float otherScore = Math.max(row[0], row[5]);
+          final var row = out[y][x];
+          final float bodyScore = Math.max(row[1], Math.max(row[2], row[3]));
+          final float otherScore = Math.max(row[0], row[5]);
           if (bodyScore > Math.max(otherScore, row[4]) + .6) {
             if (row[2] == bodyScore || row[3] == bodyScore) {
-              int start = 2 * y * N + 2 * x;
+              final int start = 2 * y * N + 2 * x;
               skinMask.set(start, start + 2);
               skinMask.set(start + N, start + N + 2);
             }
@@ -115,13 +115,13 @@ public class WornClothingService {
               head++;
             }
           }
-          BitSet dest =
+          final BitSet dest =
               bodyScore > Math.max(otherScore, row[4]) + .10
                       || row[0] > Math.max(row[4], row[5]) + 1.45
                   ? hidden
                   : row[4] > Math.max(otherScore, bodyScore) + .8 ? clothes : null;
           if (dest != null) {
-            int start = 2 * y * N + 2 * x;
+            final int start = 2 * y * N + 2 * x;
             dest.set(start, start + 2);
             dest.set(start + N, start + N + 2);
           }
@@ -132,14 +132,14 @@ public class WornClothingService {
   }
 
   /** Разделяет маски по типам одежды и объединяет парные части. */
-  List<Piece> extract(ModelSessions models, BufferedImage input, Body bodyMask)
+  List<Piece> extract(final ModelSessions models, final BufferedImage input, final Body bodyMask)
       throws OrtException {
     // Вход RGB нормализуется статистикой в порядке BGR, как при обучении модели.
-    var logits =
+    final var logits =
         ((float[][][][])
                 Inference.infer(models.get(SCHP_ATR_MODEL), input, N, CHANNEL_MEAN, CHANNEL_STD))
             [0];
-    BitSet[] masks = new BitSet[LABEL_COUNT];
+    final BitSet[] masks = new BitSet[LABEL_COUNT];
     for (int k = 0; k < masks.length; k++) {
       masks[k] = new BitSet(AREA);
     }
@@ -157,14 +157,14 @@ public class WornClothingService {
     masks[9].or(masks[10]);
     // Расширяем границу только на соседние пиксели с высокой вероятностью ткани.
     // Останавливаемся при переходе к другой вещи, например от рубашки к брюкам.
-    var uncertain = (BitSet) bodyMask.clothing.clone();
-    for (Part part : Part.values()) {
+    final var uncertain = (BitSet) bodyMask.clothing.clone();
+    for (final Part part : Part.values()) {
       uncertain.andNot(masks[part.label]);
     }
-    var results = new ArrayList<Piece>();
-    for (Part part : Part.values()) {
-      var mask = masks[part.label];
-      int min =
+    final var results = new ArrayList<Piece>();
+    for (final Part part : Part.values()) {
+      final var mask = masks[part.label];
+      final int min =
           switch (part) {
             case GLASSES, BELT -> SMALL_ACCESSORY_AREA;
             case HAT, BAG, SCARF, SHOES -> ACCESSORY_AREA;
@@ -175,7 +175,7 @@ public class WornClothingService {
       }
       if (part == Part.TOP || part == Part.TROUSERS || part == Part.DRESS || part == Part.SKIRT) {
         for (int pass = 0; pass < 5; pass++) {
-          var extra = new BitSet(AREA);
+          final var extra = new BitSet(AREA);
           for (int p = uncertain.nextSetBit(0); p >= 0; p = uncertain.nextSetBit(p + 1)) {
             if ((p >= N && mask.get(p - N))
                 || mask.get(p + N)
@@ -195,7 +195,7 @@ public class WornClothingService {
           refineHands(models, input, mask);
         }
       }
-      var cleaned = clean(mask);
+      final var cleaned = clean(mask);
       if (cleaned.cardinality() < min) {
         continue;
       }
@@ -206,22 +206,22 @@ public class WornClothingService {
 
   // Для поиска руки на фоне груди увеличиваем фрагмент кадра.
   /** Уточняет маску рук на увеличенном участке торса. */
-  private void refineHands(ModelSessions models, BufferedImage input, BitSet mask)
+  private void refineHands(final ModelSessions models, final BufferedImage input, final BitSet mask)
       throws OrtException {
-    var r = InstanceService.region(mask);
-    int w = input.getWidth(), h = input.getHeight();
-    int dx = Math.max(2, r.width() / 9), dy = Math.max(2, r.height() / 10);
-    int left = Math.max(0, r.left() - dx) * w / N, top = Math.max(0, r.top() - dy) * h / N;
-    int right = Math.min(N, r.right() + 1 + dx) * w / N,
+    final var r = InstanceService.region(mask);
+    final int w = input.getWidth(), h = input.getHeight();
+    final int dx = Math.max(2, r.width() / 9), dy = Math.max(2, r.height() / 10);
+    final int left = Math.max(0, r.left() - dx) * w / N, top = Math.max(0, r.top() - dy) * h / N;
+    final int right = Math.min(N, r.right() + 1 + dx) * w / N,
         bottom = Math.min(N, r.bottom() + 1 + dy) * h / N;
     if (right - left < 50 || bottom - top < 50) {
       return;
     }
-    var detail = locate(models, input.getSubimage(left, top, right - left, bottom - top));
-    var remove = new BitSet(AREA);
+    final var detail = locate(models, input.getSubimage(left, top, right - left, bottom - top));
+    final var remove = new BitSet(AREA);
     for (int p = mask.nextSetBit(0); p >= 0; p = mask.nextSetBit(p + 1)) {
-      int x = (int) (((p % N + .5) * w - left * N) / (right - left));
-      int y = (int) (((p / N + .5) * h - top * N) / (bottom - top));
+      final int x = (int) (((p % N + .5) * w - left * N) / (right - left));
+      final int y = (int) (((p / N + .5) * h - top * N) / (bottom - top));
       if (x >= 0 && y >= 0 && x < N && y < N && detail.skinMask.get(y * N + x)) {
         remove.set(p);
       }
@@ -234,20 +234,20 @@ public class WornClothingService {
 
   // Сохраняем отдельные рукава и штанины, удаляем шум и заполняем маленькие отверстия.
   /** Убирает мелкие фрагменты и заполняет небольшие отверстия, сохраняя рукава. */
-  static BitSet clean(BitSet input) {
-    var kept = new BitSet(AREA);
-    int threshold = Math.max(32, input.cardinality() / 110);
-    for (var connected : InstanceService.components((BitSet) input.clone(), threshold)) {
+  static BitSet clean(final BitSet input) {
+    final var kept = new BitSet(AREA);
+    final int threshold = Math.max(32, input.cardinality() / 110);
+    for (final var connected : InstanceService.components((BitSet) input.clone(), threshold)) {
       kept.or(connected);
     }
-    var holes = (BitSet) kept.clone();
+    final var holes = (BitSet) kept.clone();
     holes.flip(0, AREA);
-    int max = Math.min(170, kept.cardinality() / 100);
-    for (var hole : InstanceService.components(holes, 1)) {
+    final int max = Math.min(170, kept.cardinality() / 100);
+    for (final var hole : InstanceService.components(holes, 1)) {
       if (hole.cardinality() > max) {
         continue;
       }
-      var r = InstanceService.region(hole);
+      final var r = InstanceService.region(hole);
       if (r.left() > 0 && r.top() > 0 && r.right() < N - 1 && r.bottom() < N - 1) {
         kept.or(hole);
       }

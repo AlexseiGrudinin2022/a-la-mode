@@ -13,7 +13,7 @@ import ru.lookbook.entity.StoredFile;
 public class FileRepository {
   private final DatabaseClient db;
 
-  public static StoredFile map(io.r2dbc.spi.Readable row) {
+  public static StoredFile map(final io.r2dbc.spi.Readable row) {
     return new StoredFile(
         row.get("owner_id", Long.class),
         row.get("bucket", String.class),
@@ -22,7 +22,7 @@ public class FileRepository {
         row.get("bytes", Integer.class));
   }
 
-  public Mono<Long> reserve(StoredFile f) {
+  public Mono<Long> reserve(final StoredFile f) {
     return db.sql(
             "INSERT INTO stored_files(owner_id,bucket,object_key,checksum,bytes)"
                 + " VALUES(:o,:b,:k,:c,:n)")
@@ -35,7 +35,7 @@ public class FileRepository {
         .rowsUpdated();
   }
 
-  public Mono<Void> retain(String key) {
+  public Mono<Void> retain(final String key) {
     return db.sql(
             "UPDATE stored_files SET discard_after=NULL WHERE object_key=:k AND"
                 + " discard_after>now()")
@@ -47,7 +47,7 @@ public class FileRepository {
         .then();
   }
 
-  public Flux<StoredFile> expired(int batchSize, java.time.Duration lease) {
+  public Flux<StoredFile> expired(final int batchSize, final java.time.Duration lease) {
     return db.sql(
             """
              UPDATE stored_files SET discard_after=now()+ :lease * interval '1 millisecond'
@@ -60,7 +60,7 @@ public class FileRepository {
         .all();
   }
 
-  public Mono<Void> forget(StoredFile f) {
+  public Mono<Void> forget(final StoredFile f) {
     return db.sql("DELETE FROM stored_files WHERE object_key=:k AND discard_after IS NOT NULL")
         .bind("k", f.objectKey())
         .fetch()

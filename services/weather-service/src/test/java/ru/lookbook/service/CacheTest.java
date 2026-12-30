@@ -12,11 +12,11 @@ import ru.lookbook.config.WeatherSettings;
 class CacheTest {
   @Test
   void existingObservationDoesNotEvictAnotherPoint() throws Exception {
-    var page = Mockito.mock(YandexPageService.class);
+    final var page = Mockito.mock(YandexPageService.class);
     Mockito.when(page.read(Mockito.anyDouble(), Mockito.anyDouble())).thenReturn(Mono.just(15));
-    var settings = new WeatherSettings();
+    final var settings = new WeatherSettings();
     settings.setCacheEntries(8);
-    var observations =
+    final var observations =
         new ObservationService(
             page,
             Mockito.mock(YandexApiService.class),
@@ -34,7 +34,7 @@ class CacheTest {
     Mockito.verify(page, Mockito.times(2)).read(0, 0);
   }
 
-  private LocationService.Point point(int i) {
+  private LocationService.Point point(final int i) {
     return new LocationService.Point(0, i / 100.0, "", ZoneOffset.UTC);
   }
 }

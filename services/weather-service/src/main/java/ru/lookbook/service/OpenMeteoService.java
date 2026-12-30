@@ -15,8 +15,8 @@ class OpenMeteoService {
   private final WebClient http;
   private final WeatherSettings settings;
 
-  Mono<Integer> read(double lat, double lon) {
-    var uri =
+  Mono<Integer> read(final double lat, final double lon) {
+    final var uri =
         UriComponentsBuilder.fromUri(settings.getBackupUrl())
             .queryParam("latitude", lat)
             .queryParam("longitude", lon)

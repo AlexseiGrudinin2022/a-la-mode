@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import ru.lookbook.config.ApiPaths;
 import ru.lookbook.mapper.ApiMapper;
@@ -37,7 +38,7 @@ public class OutfitController {
 
   /** Возвращает коллаж из выбранных вещей в формате PNG. */
   @GetMapping(value = "/collages", produces = MediaType.IMAGE_PNG_VALUE)
-  public Mono<ResponseEntity<byte[]>> collage(@RequestParam List<Long> items) {
+  public Mono<ResponseEntity<byte[]>> collage(@RequestParam final List<Long> items) {
     return Identity.ownerId()
         .flatMap(o -> collages.render(o, items))
         .map(
@@ -50,7 +51,7 @@ public class OutfitController {
 
   /** Подбирает вещи для мероприятия и погоды. */
   @PostMapping("/suggestions")
-  public Mono<Look> generate(@Valid @RequestBody Plan input) {
+  public Mono<Look> generate(@Valid @RequestBody final Plan input) {
     return Identity.ownerId()
         .flatMap(o -> outfits.generate(o, mapper.input(input)))
         .map(mapper::model);
@@ -59,22 +60,20 @@ public class OutfitController {
   /** Сохраняет состав выбранного образа. */
   @PostMapping("/looks")
   @ResponseStatus(HttpStatus.CREATED)
-  public Mono<Look> save(@Valid @RequestBody Save input) {
+  public Mono<Look> save(@Valid @RequestBody final Save input) {
     return Identity.ownerId().flatMap(o -> outfits.save(o, mapper.input(input))).map(mapper::model);
   }
 
   /** Возвращает образы в выбранном режиме гардероба. */
   @GetMapping("/looks")
-  public Mono<List<Look>> list(@RequestParam boolean demo) {
-    return Identity.ownerId()
-        .flatMap(o -> outfits.saved(o, demo))
-        .map(list -> list.stream().map(mapper::model).toList());
+  public Flux<Look> list(@RequestParam final boolean demo) {
+    return Identity.ownerId().flatMapMany(o -> outfits.saved(o, demo)).map(mapper::model);
   }
 
   /** Удаляет сохранённый образ текущего пользователя. */
   @DeleteMapping("/looks/{id}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public Mono<Void> delete(@PathVariable long id) {
+  public Mono<Void> delete(@PathVariable final long id) {
     return Identity.ownerId().flatMap(o -> outfits.delete(o, id));
   }
 }

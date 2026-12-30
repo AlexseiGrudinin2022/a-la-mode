@@ -28,16 +28,16 @@ class WeatherTest {
   void averagesAcrossMonthsAndLeapDay() throws Exception {
     assertThat(ClimateNormalService.interpolate(LocalDate.of(2024, 2, 29), m -> m == 2 ? 0 : 29))
         .isEqualTo(14);
-    var normals = new ClimateNormalService();
+    final var normals = new ClimateNormalService();
     assertThat(normals.estimate(55.75, 37.62, LocalDate.of(2026, 1, 15))).isBetween(-12, -4);
     assertThat(normals.estimate(55.75, 37.62, LocalDate.of(2026, 7, 15))).isBetween(15, 23);
   }
 
   @Test
   void swapsSeasonsAtTheEquator() {
-    var north = new Season[] {Season.WINTER, Season.SPRING, Season.SUMMER, Season.AUTUMN};
+    final var north = new Season[] {Season.WINTER, Season.SPRING, Season.SUMMER, Season.AUTUMN};
     for (int i = 0; i < 12; i++) {
-      var date = LocalDate.of(2026, 12, 1).plusMonths(i);
+      final var date = LocalDate.of(2026, 12, 1).plusMonths(i);
       assertThat(Seasons.season(date, false)).isEqualTo(north[i / 3]);
       assertThat(Seasons.season(date, true)).isEqualTo(north[(i / 3 + 2) % 4]);
     }

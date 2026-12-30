@@ -18,7 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class ApiErrors {
   /** Сохраняет статус ожидаемых ошибок и записывает подробности непредвиденных сбоев в журнал. */
   @ExceptionHandler(Exception.class)
-  public ProblemDetail handle(Exception error) {
+  public ProblemDetail handle(final Exception error) {
     return switch (error) {
       case ru.lookbook.dto.ImageFailure ex ->
           ProblemDetail.forStatusAndDetail(

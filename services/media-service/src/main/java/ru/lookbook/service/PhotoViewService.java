@@ -20,20 +20,20 @@ public class PhotoViewService {
   private final PhotoHistoryService history;
   private final CatalogViewService catalog;
 
-  public Mono<Dto.Image> draftView(long owner, UUID id, Presentation view) {
+  public Mono<Dto.Image> draftView(final long owner, final UUID id, final Presentation view) {
     return render(new Dto.Image(drafts.draft(owner, id), "image/jpeg"), view);
   }
 
-  public Mono<Dto.Image> view(long owner, UUID id, Presentation view) {
+  public Mono<Dto.Image> view(final long owner, final UUID id, final Presentation view) {
     return history.image(owner, id, null).flatMap(image -> render(image, view));
   }
 
-  private Mono<Dto.Image> render(Dto.Image image, Presentation view) {
+  private Mono<Dto.Image> render(final Dto.Image image, final Presentation view) {
     return Mono.fromCallable(() -> catalog.render(image, view))
         .subscribeOn(Schedulers.boundedElastic());
   }
 
-  public Mono<List<byte[]>> images(long owner, List<Dto.Item> items) {
+  public Mono<List<byte[]>> images(final long owner, final List<Dto.Item> items) {
     if (items.size() > ru.lookbook.config.Limits.LOOK_ITEMS) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
     }

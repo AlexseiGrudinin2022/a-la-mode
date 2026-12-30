@@ -20,7 +20,7 @@ public class PhotoRepository {
   private final FileRepository files;
   private final TransactionalOperator tx;
 
-  public Mono<Boolean> committed(long owner, UUID id) {
+  public Mono<Boolean> committed(final long owner, final UUID id) {
     return db.sql("SELECT 1 FROM reservations WHERE owner_id=:o AND operation=:i")
         .bind("o", owner)
         .bind("i", id)
@@ -29,7 +29,7 @@ public class PhotoRepository {
         .hasElement();
   }
 
-  public Mono<Void> commit(long owner, UUID id, List<Version> versions) {
+  public Mono<Void> commit(final long owner, final UUID id, final List<Version> versions) {
     return db.sql("INSERT INTO reservations VALUES(:i,:o) ON CONFLICT DO NOTHING")
         .bind("i", id)
         .bind("o", owner)
@@ -46,8 +46,8 @@ public class PhotoRepository {
         .as(tx::transactional);
   }
 
-  private Mono<Void> append(long owner, UUID op, Version version) {
-    var photo = version.photo();
+  private Mono<Void> append(final long owner, final UUID op, final Version version) {
+    final var photo = version.photo();
     return db.sql("INSERT INTO photos VALUES(:p,:o) ON CONFLICT DO NOTHING")
         .bind("p", photo)
         .bind("o", owner)
@@ -76,7 +76,7 @@ public class PhotoRepository {
         .then();
   }
 
-  public Flux<Version> versions(long owner, UUID photo) {
+  public Flux<Version> versions(final long owner, final UUID photo) {
     return db.sql(
             "SELECT * FROM photo_history WHERE owner_id=:o AND photo_id=:p ORDER BY number DESC")
         .bind("o", owner)
@@ -92,7 +92,7 @@ public class PhotoRepository {
         .all();
   }
 
-  public Mono<Void> remove(long owner, UUID photo) {
+  public Mono<Void> remove(final long owner, final UUID photo) {
     return db.sql("DELETE FROM photos WHERE owner_id=:o AND id=:p")
         .bind("o", owner)
         .bind("p", photo)

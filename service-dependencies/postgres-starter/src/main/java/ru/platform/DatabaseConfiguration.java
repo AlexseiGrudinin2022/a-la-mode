@@ -15,7 +15,7 @@ import org.springframework.transaction.reactive.TransactionalOperator;
 public class DatabaseConfiguration {
   @Bean
   @ConditionalOnMissingBean
-  TransactionalOperator transactions(ReactiveTransactionManager manager) {
+  TransactionalOperator transactions(final ReactiveTransactionManager manager) {
     return TransactionalOperator.create(manager);
   }
 }

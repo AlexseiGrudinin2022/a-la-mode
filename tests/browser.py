@@ -107,12 +107,29 @@ with sync_playwright() as pw:
         click('Удалить образ')
         click('Удалить')
         page.get_by_text('Сохраните первый образ').wait_for()
+        # Детерминированное представление карточек независимо от доступа тестовой машины к магазину.
+        def available(route):
+            route.fulfill(json={
+                'marketplace':'Ozon','search':'https://www.ozon.ru/search/?text=test',
+                'query':'тест','neural':True,'checkedAt':'2026-01-01T10:00:00Z',
+                'choices':[{'name':'Тестовая вещь для проверки отображения предложений',
+                            'url':'https://www.ozon.ru/product/42/','price':3000,'rating':4.8}],
+            })
+        page.route('**/api/purchases/matches?*',available)
         click('Покупки')
-        page.locator('.product').first.wait_for()
+        page.locator('.marketChoices a').first.wait_for()
+        page.get_by_text('Найти аналоги').first.wait_for()
+        assert 'Выбор нейросети' in page.locator('.marketChoices').first.inner_text()
+        for width in (320,390,768,1024):
+            page.set_viewport_size(dict(width=width,height=820))
+            assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+        page.set_viewport_size(dict(width=1440,height=1000))
         snap('shop')
         snap('shoprow',page.locator('.purchaseList'))
         page.get_by_role('checkbox').check()
         page.locator('.bought').wait_for()
+        page.locator('.marketChoices a').first.wait_for(state='detached')
+        page.unroute('**/api/purchases/matches?*',available)
         click('Убрать из покупок')
         page.get_by_text('Список пока пуст').wait_for()
     assert not errors,errors

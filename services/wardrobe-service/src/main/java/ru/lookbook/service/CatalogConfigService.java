@@ -21,20 +21,20 @@ public class CatalogConfigService {
   private final ClimateClient climate;
   private final FolderService categories;
 
-  public Mono<Config> config(long owner) {
+  public Mono<Config> config(final long owner) {
     return categories
         .settings(owner)
         .flatMap(
             rules -> {
-              String city = Seasons.fallbackCity(rules.weather().city());
-              var normal = climate.normal(city);
+              final String city = Seasons.fallbackCity(rules.weather().city());
+              final var normal = climate.normal(city);
               return Mono.zip(
                       categories.current(owner, rules), garments.count(owner, false), normal)
                   .map(
                       data -> {
-                        var personal = data.getT1();
-                        var weather = rules.weather();
-                        var folders = new EnumMap<Kind, String>(Kind.class);
+                        final var personal = data.getT1();
+                        final var weather = rules.weather();
+                        final var folders = new EnumMap<Kind, String>(Kind.class);
 
                         personal
                             .categories()

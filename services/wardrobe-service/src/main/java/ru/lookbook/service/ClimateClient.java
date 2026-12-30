@@ -19,7 +19,7 @@ class ClimateClient {
   private Mono<Dto.Weather> cached;
 
   /** Время жизни рассчитано по часовому поясу города. Ошибки не удерживаются в кэше. */
-  Mono<Optional<Dto.Weather>> normal(String city) {
+  Mono<Optional<Dto.Weather>> normal(final String city) {
     return Mono.defer(() -> forCity(city))
         .map(Optional::of)
         .defaultIfEmpty(Optional.empty())
@@ -29,9 +29,9 @@ class ClimateClient {
   /**
    * Кэшируется один общедоступный результат. Личные координаты и учётные записи в него не входят.
    */
-  private synchronized Mono<Dto.Weather> forCity(String city) {
+  private synchronized Mono<Dto.Weather> forCity(final String city) {
     if (!city.equals(cachedCity)) {
-      String path =
+      final String path =
           "/internal/v1/normal?city=" + UriUtils.encodeQueryParam(city, StandardCharsets.UTF_8);
       cachedCity = city;
       cached =

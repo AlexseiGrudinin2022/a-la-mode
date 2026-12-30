@@ -31,7 +31,7 @@ class WebConfigurationTest {
 
   @Test
   void replaced() {
-    var peer = Mockito.mock(Peer.class);
+    final var peer = Mockito.mock(Peer.class);
     context
         .withBean(Peer.class, () -> peer)
         .run(c -> Assertions.assertThat(c.getBean(Peer.class)).isSameAs(peer));

@@ -11,61 +11,27 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 import ru.lookbook.dto.Dto;
 
-/** Читает поставляемый с приложением каталог покупок. */
+/** Сопоставляет типы недостающих вещей с названиями из гардероба и поисковой выдачи. */
 @Service
 class ProductCatalogService {
-  private static final String RESOURCE = "products.json";
+  private static final String RESOURCE = "needs.json";
 
-  /** Запись исходного каталога предложений. */
-  private record Entry(
-      String id,
-      String name,
-      String match,
-      String url,
-      String details,
-      String query,
-      Integer minimum,
-      Integer maximum) {}
+  /** Поисковый шаблон без ссылок и артикулов. */
+  private record Entry(String id, String name, String match, String keywords) {}
 
   private final List<Dto.Offer> offers;
-  private final Map<String, Entry> entriesByKey = new HashMap<>();
   private final Map<String, Pattern> patterns = new HashMap<>();
 
-  ProductCatalogService(ObjectMapper json) throws IOException {
-    var data = new ClassPathResource(RESOURCE).getContentAsByteArray();
-    var entries = json.readValue(data, Entry[].class);
-    offers = Arrays.stream(entries).map(e -> new Dto.Offer(e.id, e.name, e.url, true)).toList();
-    for (var e : entries) {
-      entriesByKey.put(e.id, e);
-      patterns.put(e.id, Pattern.compile(e.match));
+  ProductCatalogService(final ObjectMapper json) throws IOException {
+    final var data = new ClassPathResource(RESOURCE).getContentAsByteArray();
+    final var entries = json.readValue(data, Entry[].class);
+    offers =
+        Arrays.stream(entries)
+            .map(e -> new Dto.Offer(e.id, e.name, e.keywords, null, null, true))
+            .toList();
+    for (final var e : entries) {
+      patterns.put(e.id, Pattern.compile(e.match, Pattern.UNICODE_CHARACTER_CLASS));
     }
-  }
-
-  /** Свойства исходного артикула не переносятся на замену из админки. */
-  private Entry original(Dto.Offer offer) {
-    var entry = entriesByKey.get(offer.id());
-    return entry != null && entry.url.equals(offer.url()) && entry.name.equals(offer.name())
-        ? entry
-        : null;
-  }
-
-  String details(Dto.Offer offer) {
-    var entry = original(offer);
-    return entry == null || entry.details == null ? "" : entry.details;
-  }
-
-  String query(Dto.Offer offer) {
-    var entry = original(offer);
-    return entry == null || entry.query == null ? offer.name() : entry.query;
-  }
-
-  /** Границы продавца относятся к конкретной карточке, независимо от порогов сезонов. */
-  boolean withinRange(Dto.Offer offer, Integer temperature) {
-    var entry = original(offer);
-    return temperature == null
-        || entry == null
-        || (entry.minimum == null || temperature >= entry.minimum)
-            && (entry.maximum == null || temperature <= entry.maximum);
   }
 
   /** Возвращает исходный список предложений для общих настроек. */
@@ -74,7 +40,7 @@ class ProductCatalogService {
   }
 
   /** Возвращает шаблон поиска аналогичной вещи по коду товара. */
-  Pattern pattern(String key) {
+  Pattern pattern(final String key) {
     return patterns.get(key);
   }
 }

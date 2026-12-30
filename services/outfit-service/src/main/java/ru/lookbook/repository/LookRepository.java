@@ -17,11 +17,11 @@ public class LookRepository {
   private final DatabaseClient db;
   private final TransactionalOperator tx;
 
-  private Mono<Integer> lock(long owner) {
+  private Mono<Integer> lock(final long owner) {
     return db.sql("SELECT pg_advisory_xact_lock(:o)").bind("o", owner).map(row -> 1).one();
   }
 
-  public Mono<Long> save(Look look) {
+  public Mono<Long> save(final Look look) {
     var sql =
         db.sql(
                 """
@@ -44,7 +44,7 @@ public class LookRepository {
         .as(tx::transactional);
   }
 
-  public Flux<Look> list(long owner, boolean demo) {
+  public Flux<Look> list(final long owner, final boolean demo) {
     return db.sql("SELECT * FROM looks WHERE owner_id=:o AND demo=:d ORDER BY id DESC")
         .bind("o", owner)
         .bind("d", demo)
@@ -63,7 +63,7 @@ public class LookRepository {
         .all();
   }
 
-  public Mono<Void> delete(long owner, long id) {
+  public Mono<Void> delete(final long owner, final long id) {
     return db.sql("DELETE FROM looks WHERE owner_id=:o AND id=:i")
         .bind("o", owner)
         .bind("i", id)
@@ -72,7 +72,7 @@ public class LookRepository {
         .then();
   }
 
-  public Mono<Void> invalidate(long owner, long item) {
+  public Mono<Void> invalidate(final long owner, final long item) {
     return lock(owner)
         .then(
             db.sql("INSERT INTO deleted_garments VALUES(:i) ON CONFLICT DO NOTHING")

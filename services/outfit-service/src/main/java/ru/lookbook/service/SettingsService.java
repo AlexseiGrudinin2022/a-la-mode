@@ -34,17 +34,17 @@ public class SettingsService {
   private final Peer peer;
 
   public SettingsService(
-      SettingsRepository repository,
-      Json json,
-      Peer peer,
-      ProductCatalogService products,
-      OccasionService occasions,
-      EventValidationService validation) {
+      final SettingsRepository repository,
+      final Json json,
+      final Peer peer,
+      final ProductCatalogService products,
+      final OccasionService occasions,
+      final EventValidationService validation) {
     this.repository = repository;
     this.peer = peer;
     this.json = json;
     this.validation = validation;
-    var categories =
+    final var categories =
         Arrays.stream(Group.values())
             .map(
                 group ->
@@ -65,7 +65,7 @@ public class SettingsService {
             true);
   }
 
-  /** Сохраняет правки администратора и добавляет новые артикулы после обновления. */
+  /** Сохраняет правки администратора и добавляет новые критерии после обновления. */
   public Mono<Settings> current() {
     return repository
         .current()
@@ -76,9 +76,23 @@ public class SettingsService {
                     : updatedCatalog(json.read(row.payload(), Settings.class)));
   }
 
-  private Settings updatedCatalog(Settings saved) {
-    var present = saved.offers().stream().map(Dto.Offer::id).collect(Collectors.toSet());
-    var offers = new ArrayList<>(saved.offers());
+  private Settings updatedCatalog(final Settings saved) {
+    final var present = saved.offers().stream().map(Dto.Offer::id).collect(Collectors.toSet());
+    final var offers = new ArrayList<Dto.Offer>();
+    for (final var entry : saved.offers()) {
+      final var criteria =
+          defaults.offers().stream().filter(c -> c.id().equals(entry.id())).findFirst();
+      offers.add(
+          entry.keywords() != null
+              ? entry
+              : new Dto.Offer(
+                  entry.id(),
+                  entry.name(),
+                  criteria.map(Dto.Offer::keywords).orElse(""),
+                  entry.budget(),
+                  entry.minRating(),
+                  entry.enabled()));
+    }
     defaults.offers().stream().filter(o -> !present.contains(o.id())).forEach(offers::add);
     return new Settings(
         saved.revision(),
@@ -90,7 +104,7 @@ public class SettingsService {
         saved.registration());
   }
 
-  private Mono<Administration> admin(Settings rules) {
+  private Mono<Administration> admin(final Settings rules) {
     return peer.get("weather-service", "/internal/v1/configured", 0, Boolean.class)
         .onErrorReturn(false)
         .map(configured -> new Administration(rules, defaults, configured));
@@ -100,7 +114,7 @@ public class SettingsService {
     return current().flatMap(this::admin);
   }
 
-  public Mono<Administration> change(Settings edit) {
+  public Mono<Administration> change(final Settings edit) {
     return current()
         .flatMap(
             old -> {
@@ -111,7 +125,7 @@ public class SettingsService {
                   .map(users -> validate(edit, old, Arrays.asList(users)))
                   .flatMap(
                       next -> {
-                        Mono<Void> check =
+                        final Mono<Void> check =
                             next.weather().city().equals(old.weather().city())
                                 ? Mono.empty()
                                 : peer.get(
@@ -137,7 +151,7 @@ public class SettingsService {
         HttpStatus.CONFLICT, "Настройки уже изменились. Откройте меню заново.");
   }
 
-  private Settings validate(Settings edit, Settings old, List<Long> users) {
+  private Settings validate(final Settings edit, final Settings old, final List<Long> users) {
     return new Settings(
         old.revision() + 1,
         categories(edit.categories(), old.categories()),

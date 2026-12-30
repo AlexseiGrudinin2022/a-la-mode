@@ -4,7 +4,7 @@ package ru.lookbook.dto;
 public final class ImageFailure extends RuntimeException {
   @lombok.Getter private final boolean malformed;
 
-  public ImageFailure(boolean malformed, String message) {
+  public ImageFailure(final boolean malformed, final String message) {
     super(message);
     this.malformed = malformed;
   }

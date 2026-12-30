@@ -7,7 +7,7 @@ import ru.lookbook.config.Limits;
 /** Отсутствие значения в JSON нельзя интерпретировать как ноль градусов. */
 @lombok.experimental.UtilityClass
 class Temperature {
-  Mono<Integer> read(JsonNode value) {
+  Mono<Integer> read(final JsonNode value) {
     if (!value.isNumber()
         || !Double.isFinite(value.asDouble())
         || value.asDouble() < Limits.TEMP_MIN

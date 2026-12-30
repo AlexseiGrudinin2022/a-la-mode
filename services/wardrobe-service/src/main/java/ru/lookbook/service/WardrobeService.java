@@ -31,7 +31,7 @@ public class WardrobeService {
   private final Dispatcher dispatcher;
   private final TransactionalOperator tx;
 
-  private Dto.Item item(Garment g) {
+  private Dto.Item item(final Garment g) {
     return new Dto.Item(
         g.id(),
         g.name(),
@@ -45,15 +45,15 @@ public class WardrobeService {
         g.categoryId());
   }
 
-  public Mono<Dto.Page> page(long owner, boolean demo, int page, int size) {
+  public Mono<Dto.Page> page(final long owner, final boolean demo, final int page, final int size) {
     if (page < 0 || size < 1 || size > Limits.PAGE_SIZE) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
     }
     return list(owner, demo, page, size);
   }
 
-  public Mono<Dto.Page> list(long owner, boolean demo, int page, int size) {
-    var init = demo ? examples.seed(owner) : Mono.<Void>empty();
+  public Mono<Dto.Page> list(final long owner, final boolean demo, final int page, final int size) {
+    final var init = demo ? examples.seed(owner) : Mono.<Void>empty();
     return init.then(
         Mono.zip(
             garments.list(owner, demo, size, (long) page * size).map(this::item).collectList(),
@@ -61,15 +61,15 @@ public class WardrobeService {
             Dto.Page::new));
   }
 
-  public Mono<List<Dto.Item>> selected(long owner, List<Long> ids) {
+  public Mono<List<Dto.Item>> selected(final long owner, final List<Long> ids) {
     return garments.selected(owner, ids).map(this::item).collectList();
   }
 
-  public Mono<Dto.Item> create(long owner, Dto.Edit edit) {
+  public Mono<Dto.Item> create(final long owner, final Dto.Edit edit) {
     return createBatch(owner, List.of(edit)).flatMap(this::first);
   }
 
-  private Mono<Dto.Item> first(List<Dto.Item> result) {
+  private Mono<Dto.Item> first(final List<Dto.Item> result) {
     return Flux.fromIterable(result).next().switchIfEmpty(missing());
   }
 
@@ -77,7 +77,7 @@ public class WardrobeService {
     return Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Вещь уже удалена."));
   }
 
-  public Mono<List<Dto.Item>> createBatch(long owner, List<Dto.Edit> edits) {
+  public Mono<List<Dto.Item>> createBatch(final long owner, final List<Dto.Edit> edits) {
     if (edits.stream().map(Dto.Edit::draft).distinct().count() != edits.size()) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "У каждой вещи должно быть своё фото.");
@@ -91,7 +91,7 @@ public class WardrobeService {
         .map(list -> list.stream().map(this::item).toList());
   }
 
-  public Mono<Dto.Item> update(long owner, long id, Dto.Edit edit) {
+  public Mono<Dto.Item> update(final long owner, final long id, final Dto.Edit edit) {
     return garments
         .selected(owner, List.of(id))
         .singleOrEmpty()
@@ -101,7 +101,7 @@ public class WardrobeService {
               if (old.demo() && edit.draft() != null) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
               }
-              var edits = List.of(edit);
+              final var edits = List.of(edit);
               return categories
                   .check(owner, edits)
                   .then(
@@ -116,18 +116,18 @@ public class WardrobeService {
             });
   }
 
-  public Mono<Dto.Item> favorite(long owner, long id, boolean value) {
+  public Mono<Dto.Item> favorite(final long owner, final long id, final boolean value) {
     return garments.favorite(owner, id, value).switchIfEmpty(missing()).map(this::item);
   }
 
-  public Mono<Void> delete(long owner, long id) {
+  public Mono<Void> delete(final long owner, final long id) {
     return operations
         .lock(owner)
         .then(garments.delete(owner, id))
         .switchIfEmpty(missing())
         .flatMap(
             g -> {
-              var correlation = UUID.randomUUID();
+              final var correlation = UUID.randomUUID();
               return journal
                   .append(Event.deletion(owner, id, g.photoId(), Event.MEDIA, correlation))
                   .then(

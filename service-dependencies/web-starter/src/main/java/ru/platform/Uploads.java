@@ -7,12 +7,12 @@ import reactor.core.publisher.Mono;
 /** Ограничивает размер входного файла и освобождает буфер даже при ошибке. */
 @lombok.experimental.UtilityClass
 public class Uploads {
-  public Mono<byte[]> bytes(Part part) {
+  public Mono<byte[]> bytes(final Part part) {
     return DataBufferUtils.join(part.content(), ru.lookbook.config.Limits.PHOTO_BYTES)
         .map(
             buffer -> {
               try {
-                byte[] bytes = new byte[buffer.readableByteCount()];
+                final byte[] bytes = new byte[buffer.readableByteCount()];
                 buffer.read(bytes);
                 return bytes;
               } finally {

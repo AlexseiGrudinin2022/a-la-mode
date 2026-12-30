@@ -14,10 +14,13 @@ import ru.platform.Peer;
 class PrimaryAccountTest {
   @Test
   void protectsBootstrapLoginRegardlessOfId() {
-    var accounts = Mockito.mock(AccountRepository.class);
-    var service =
+    final var accounts = Mockito.mock(AccountRepository.class);
+    final var service =
         new UserManagementService(
-            accounts, Mockito.mock(CredentialsService.class), Mockito.mock(Peer.class));
+            accounts,
+            Mockito.mock(CredentialsService.class),
+            Mockito.mock(Peer.class),
+            new AdminSettings("test"));
     Mockito.when(accounts.byId(42L))
         .thenReturn(Mono.just(new Account(42, "admin", "", Role.ADMIN)));
     Mockito.when(accounts.byId(1L))

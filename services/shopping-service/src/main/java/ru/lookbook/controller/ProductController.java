@@ -15,7 +15,7 @@ public class ProductController implements ru.contract.shopping.api.ShoppingApi {
   private final com.fasterxml.jackson.databind.ObjectMapper mapper;
 
   @Override
-  public Mono<Product> product(String id, ServerWebExchange exchange) {
+  public Mono<Product> product(final String id, final ServerWebExchange exchange) {
     return shopping.product(id).map(value -> mapper.convertValue(value, Product.class));
   }
 }

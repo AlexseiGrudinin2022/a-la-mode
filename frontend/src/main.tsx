@@ -263,7 +263,7 @@ function App({ user, logout }: { user: Account; logout: () => Promise<void> }) {
           },
       )
     try {
-      await purchaseWriter.save(p.id, demo, bought)
+      await purchaseWriter.save(p.id, demo, bought, p.style, p.air)
       await refresh()
     } catch (e) {
       if (modal) throw e

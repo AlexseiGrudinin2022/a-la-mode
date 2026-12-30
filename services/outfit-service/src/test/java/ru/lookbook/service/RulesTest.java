@@ -8,10 +8,10 @@ import ru.lookbook.dto.Catalog.Season;
 class RulesTest {
   @Test
   void prefersInsulationInFrostAndSkipsLightJackets() {
-    var service = new SeasonalStyleService();
-    var cold = service.conditions(Season.WINTER, -15, SeasonalStyleService.DEFAULTS);
-    var hot = service.conditions(Season.SUMMER, 30, SeasonalStyleService.DEFAULTS);
-    var a =
+    final var service = new SeasonalStyleService();
+    final var cold = service.conditions(Season.WINTER, -15, SeasonalStyleService.DEFAULTS);
+    final var hot = service.conditions(Season.SUMMER, 30, SeasonalStyleService.DEFAULTS);
+    final var a =
         new ru.lookbook.dto.Dto.Item(
             1L,
             "Бомбер",
@@ -23,7 +23,7 @@ class RulesTest {
             null,
             null,
             null);
-    var b =
+    final var b =
         new ru.lookbook.dto.Dto.Item(
             2L,
             "Утеплённый бомбер",
@@ -43,8 +43,8 @@ class RulesTest {
 
   @Test
   void adminThresholdsAndSeasonDefaultsAreUsed() {
-    var service = new SeasonalStyleService();
-    var rule =
+    final var service = new SeasonalStyleService();
+    final var rule =
         SettingsValidationService.weather(
             new ru.lookbook.dto.Dto.WeatherRules(
                 "",
@@ -63,14 +63,5 @@ class RulesTest {
     assertThat(service.conditions(Season.SUMMER, null, rule).air())
         .isEqualTo(ru.lookbook.dto.Catalog.Air.HOT);
     assertThat(service.conditions(Season.SUMMER, 0, rule).temperature()).isZero();
-  }
-
-  @Test
-  void acceptsOnlyProductPagesOnOzon() {
-    assertThat(SettingsValidationService.ozon("https://www.ozon.ru/product/shoes-123/")).isTrue();
-    assertThat(SettingsValidationService.ozon("https://ozon.ru.example.com/product/item/"))
-        .isFalse();
-    assertThat(SettingsValidationService.ozon("https://www.ozon.ru/other")).isFalse();
-    assertThat(SettingsValidationService.ozon("javascript:alert(1)")).isFalse();
   }
 }

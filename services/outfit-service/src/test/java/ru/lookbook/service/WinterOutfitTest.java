@@ -28,9 +28,9 @@ class WinterOutfitTest {
 
   @BeforeEach
   void setup() throws IOException {
-    var mapper = new ObjectMapper();
-    var catalog = new ProductCatalogService(mapper);
-    var links = new ProductLinks(catalog);
+    final var mapper = new ObjectMapper();
+    final var catalog = new ProductCatalogService(mapper);
+    final var links = new ProductLinks(catalog);
     settings =
         new Dto.Settings(
             0L,
@@ -43,16 +43,17 @@ class WinterOutfitTest {
     purchases = new OutfitPurchaseService(links, climate);
   }
 
-  private static Item item(String name, Kind kind, Color color, Style style) {
+  private static Item item(
+      final String name, final Kind kind, final Color color, final Style style) {
     return new Item(
         (long) kind.ordinal(), name, kind, color, style, false, false, null, null, null);
   }
 
-  private Dto.EventRule event(String id) {
+  private Dto.EventRule event(final String id) {
     return settings.events().stream().filter(e -> e.id().equals(id)).findFirst().orElseThrow();
   }
 
-  private List<Item> selected(String id, int variant, List<Item> items) {
+  private List<Item> selected(final String id, final int variant, final List<Item> items) {
     return selection.select(
         items,
         new Dto.Plan(id, false, variant, Season.WINTER, 1),
@@ -60,9 +61,9 @@ class WinterOutfitTest {
         climate.conditions(Season.WINTER, 1, settings.weather()));
   }
 
-  private List<Dto.Product> products(String id, int degrees, List<Item> items) {
-    var conditions = climate.conditions(Season.WINTER, degrees, settings.weather());
-    var chosen =
+  private List<Dto.Product> products(final String id, final int degrees, final List<Item> items) {
+    final var conditions = climate.conditions(Season.WINTER, degrees, settings.weather());
+    final var chosen =
         selection.select(
             items, new Dto.Plan(id, false, 0, Season.WINTER, degrees), event(id), conditions);
     return purchases.suggest(settings, event(id), chosen, items, conditions);
@@ -77,7 +78,7 @@ class WinterOutfitTest {
 
   @Test
   void choosesBeigeForKhakiAndAvoidsDuplicateCoatAndShoes() {
-    var offers = products("WALK", 1, wardrobe);
+    final var offers = products("WALK", 1, wardrobe);
     assertThat(offers).extracting(Dto.Product::id).containsExactly("knit", "beanie");
     assertThat(offers.getFirst().details()).contains("бежевый");
     assertThat(offers.getFirst().reason()).contains("хаки");
@@ -88,9 +89,9 @@ class WinterOutfitTest {
   }
 
   @Test
-  void takesSellerTemperatureBoundsIntoAccount() {
-    var light = item("Летняя ветровка", Kind.JACKET, Color.RED, Style.SPORT);
-    var list = List.of(boots, jeans, light);
+  void choosesOuterwearByWeatherWithoutManufacturerClaims() {
+    final var light = item("Летняя ветровка", Kind.JACKET, Color.RED, Style.SPORT);
+    final var list = List.of(boots, jeans, light);
     assertThat(products("WALK", 1, list))
         .extracting(Dto.Product::id)
         .containsExactly("greyKnit", "midseason", "beanie");
@@ -100,15 +101,16 @@ class WinterOutfitTest {
         .doesNotContain("midseason");
     assertThat(products("WALK", -35, list))
         .extracting(Dto.Product::id)
-        .doesNotContain("puffer", "midseason");
+        .contains("puffer")
+        .doesNotContain("midseason");
   }
 
   @Test
   void hatAndHoodieAreCountedByKindEvenWhenRenamed() {
-    var hood = item("Любимая", Kind.HOODIE, Color.GREY, Style.CASUAL);
-    var hat = item("Подарок", Kind.HAT, Color.BLACK, Style.CASUAL);
+    final var hood = item("Любимая", Kind.HOODIE, Color.GREY, Style.CASUAL);
+    final var hat = item("Подарок", Kind.HAT, Color.BLACK, Style.CASUAL);
     assertThat(products("WALK", 1, List.of(boots, pants, jacket, hood, hat))).isEmpty();
-    var cap = item("Бейсболка", Kind.HAT, Color.BLACK, Style.CASUAL);
+    final var cap = item("Бейсболка", Kind.HAT, Color.BLACK, Style.CASUAL);
     assertThat(products("WALK", 1, List.of(boots, pants, jacket, hood, cap)))
         .extracting(Dto.Product::id)
         .containsExactly("beanie");
@@ -116,24 +118,24 @@ class WinterOutfitTest {
 
   @Test
   void repeatedColorAndCompatibleStylesBreakTies() {
-    var bright = item("Яркие брюки", Kind.PANTS, Color.ORANGE, Style.CASUAL);
-    var blue = item("Синяя куртка", Kind.JACKET, Color.BLUE, Style.CASUAL);
+    final var bright = item("Яркие брюки", Kind.PANTS, Color.ORANGE, Style.CASUAL);
+    final var blue = item("Синяя куртка", Kind.JACKET, Color.BLUE, Style.CASUAL);
     assertThat(selected("WALK", 0, List.of(bright, blue, jeans, boots)))
         .contains(jeans)
         .doesNotContain(bright);
-    var sporty = item("Спортивные", Kind.PANTS, Color.BLACK, Style.SPORT);
-    var formal = item("Туфли", Kind.BOOTS, Color.BLACK, Style.CLASSIC);
+    final var sporty = item("Спортивные", Kind.PANTS, Color.BLACK, Style.SPORT);
+    final var formal = item("Туфли", Kind.BOOTS, Color.BLACK, Style.CLASSIC);
     assertThat(OutfitHarmony.score(List.of(formal, pants)))
         .isGreaterThan(OutfitHarmony.score(List.of(formal, sporty)));
   }
 
   @Test
-  void changingCardRemovesUnverifiedDetailsAndOldSearchQuery() {
-    var changed = new Dto.Offer("knit", "Новый свитер", "https://www.ozon.ru/product/123/", true);
-    var changedRules =
+  void changingSearchCriteriaChangesQuery() {
+    final var changed = new Dto.Offer("knit", "Новый свитер", "хлопок", 5000, 4.5, true);
+    final var changedRules =
         new Dto.Settings(
             1L, List.of(), settings.weather(), settings.events(), List.of(changed), 1, true);
-    var offers =
+    final var offers =
         purchases.suggest(
             changedRules,
             event("OFFICE"),
@@ -141,11 +143,11 @@ class WinterOutfitTest {
             wardrobe,
             climate.conditions(Season.WINTER, 1, settings.weather()));
     assertThat(offers).hasSize(1);
-    var actual = offers.getFirst();
-    assertThat(actual.details()).isEmpty();
+    final var actual = offers.getFirst();
+    assertThat(actual.details()).isEqualTo("хлопок");
     assertThat(actual.reason()).doesNotContain("хаки");
-    assertThat(actual.url()).isEqualTo(changed.url());
+    assertThat(actual.search()).contains("/search/");
     assertThat(java.net.URLDecoder.decode(actual.search(), java.nio.charset.StandardCharsets.UTF_8))
-        .endsWith(changed.name());
+        .endsWith(changed.name() + " хлопок");
   }
 }

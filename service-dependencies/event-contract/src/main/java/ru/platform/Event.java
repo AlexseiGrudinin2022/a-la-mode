@@ -23,7 +23,12 @@ public record Event(
   /** Минимальные сведения для отзыва фотографии. */
   public record GarmentDeleted(UUID photoId) {}
 
-  public static Event deletion(long owner, long item, UUID photo, String target, UUID correlation) {
+  public static Event deletion(
+      final long owner,
+      final long item,
+      final UUID photo,
+      final String target,
+      final UUID correlation) {
     return new Event(
         UUID.randomUUID(),
         "GarmentDeleted",
@@ -38,7 +43,7 @@ public record Event(
         new GarmentDeleted(photo));
   }
 
-  public boolean validFor(String app) {
+  public boolean validFor(final String app) {
     return SOURCE.equals(source)
         && app.equals(target)
         && "GarmentDeleted".equals(type)

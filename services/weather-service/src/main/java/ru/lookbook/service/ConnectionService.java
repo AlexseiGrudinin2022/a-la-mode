@@ -14,13 +14,14 @@ public class ConnectionService {
   private final WeatherSettings settings;
   private final Mono<Dto.Connection> status;
 
-  public ConnectionService(WebClient http, WeatherSettings settings, YandexApiService api) {
+  public ConnectionService(
+      final WebClient http, final WeatherSettings settings, final YandexApiService api) {
     this.http = http;
     this.settings = settings;
     status =
         Mono.defer(
                 () -> {
-                  Mono<Boolean> first =
+                  final Mono<Boolean> first =
                       api.configured() ? probe(settings.getApiUrl()) : Mono.empty();
                   return first
                       .switchIfEmpty(probe(settings.getPageUrl()))
@@ -38,7 +39,7 @@ public class ConnectionService {
   }
 
   /** Любой HTTP-ответ подтверждает наличие сети. Доступность показания проверяется отдельно. */
-  private Mono<Boolean> probe(URI endpoint) {
+  private Mono<Boolean> probe(final URI endpoint) {
     return Mono.defer(
             () -> http.head().uri(endpoint).exchangeToMono(r -> r.releaseBody().thenReturn(true)))
         .timeout(settings.getProbeTimeout())

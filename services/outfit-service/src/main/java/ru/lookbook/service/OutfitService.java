@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import ru.lookbook.dto.Catalog.Air;
 import ru.lookbook.dto.Catalog.Group;
@@ -30,26 +31,29 @@ public class OutfitService implements ru.platform.EventHandler {
   private final SettingsService settings;
 
   private Conditions conditions(
-      EventRule event, Season season, Integer temperature, Dto.Settings rules) {
+      final EventRule event,
+      final Season season,
+      final Integer temperature,
+      final Dto.Settings rules) {
     return event.weather()
         ? climate.conditions(season, temperature, rules.weather())
         : new Conditions(null, null, Air.MILD);
   }
 
-  public Mono<Dto.Look> generate(long owner, Dto.Plan plan) {
+  public Mono<Dto.Look> generate(final long owner, final Dto.Plan plan) {
     return Mono.zip(
         settings.current(),
         wardrobe.all(owner, plan.demo()),
         (rules, all) -> {
-          var event = occasions.requireEvent(rules, plan.occasion(), owner);
-          var weather = conditions(event, plan.season(), plan.temperature(), rules);
+          final var event = occasions.requireEvent(rules, plan.occasion(), owner);
+          final var weather = conditions(event, plan.season(), plan.temperature(), rules);
 
-          var selected = selection.select(all, plan, event, weather);
+          final var selected = selection.select(all, plan, event, weather);
           return advice.describe(rules, null, event, selected, all, weather);
         });
   }
 
-  public Mono<Dto.Look> save(long owner, Dto.Save request) {
+  public Mono<Dto.Look> save(final long owner, final Dto.Save request) {
     return wardrobe
         .all(owner, request.demo())
         .flatMap(
@@ -58,10 +62,11 @@ public class OutfitService implements ru.platform.EventHandler {
                     .current()
                     .flatMap(
                         rules -> {
-                          var event = occasions.requireEvent(rules, request.occasion(), owner);
+                          final var event =
+                              occasions.requireEvent(rules, request.occasion(), owner);
 
-                          var items = resolve(request.items(), all);
-                          var groups =
+                          final var items = resolve(request.items(), all);
+                          final var groups =
                               items.stream().map(i -> i.kind().group).collect(Collectors.toSet());
                           if (groups.size() != items.size()
                               || groups.contains(Group.DRESS)
@@ -77,9 +82,9 @@ public class OutfitService implements ru.platform.EventHandler {
                                 "Состав не соответствует событию. Соберите образ заново.");
                           }
 
-                          var weather =
+                          final var weather =
                               conditions(event, request.season(), request.temperature(), rules);
-                          var entry =
+                          final var entry =
                               new Look(
                                   null,
                                   owner,
@@ -97,8 +102,8 @@ public class OutfitService implements ru.platform.EventHandler {
   }
 
   /** Восстанавливает выбранные вещи владельца по идентификаторам. */
-  private List<Item> resolve(List<Long> ids, List<Item> all) {
-    var byId = all.stream().collect(Collectors.toMap(Item::id, item -> item));
+  private List<Item> resolve(final List<Long> ids, final List<Item> all) {
+    final var byId = all.stream().collect(Collectors.toMap(Item::id, item -> item));
     if (!byId.keySet().containsAll(ids)) {
       throw new ResponseStatusException(
           HttpStatus.CONFLICT, "Состав гардероба изменился. Обновите страницу.");
@@ -106,23 +111,22 @@ public class OutfitService implements ru.platform.EventHandler {
     return ids.stream().map(byId::get).toList();
   }
 
-  public Mono<List<Dto.Look>> saved(long owner, boolean demo) {
+  public Flux<Dto.Look> saved(final long owner, final boolean demo) {
     return Mono.zip(settings.current(), wardrobe.all(owner, demo))
-        .flatMap(
+        .flatMapMany(
             data -> {
-              var ids = data.getT2().stream().map(Item::id).collect(Collectors.toSet());
+              final var ids = data.getT2().stream().map(Item::id).collect(Collectors.toSet());
               return looks
                   .list(owner, demo)
                   .filter(look -> ids.containsAll(look.getItems()))
-                  .map(look -> savedLook(data.getT1(), data.getT2(), look))
-                  .collectList();
+                  .map(look -> savedLook(data.getT1(), data.getT2(), look));
             });
   }
 
   /** Оставляет владельцу вещи и коллаж при удалении события или отзыве доступа. */
-  private Dto.Look savedLook(Dto.Settings rules, List<Item> all, Look look) {
-    var items = resolve(look.getItems(), all);
-    var event = occasions.find(rules, look.getOccasion(), look.getOwner());
+  private Dto.Look savedLook(final Dto.Settings rules, final List<Item> all, final Look look) {
+    final var items = resolve(look.getItems(), all);
+    final var event = occasions.find(rules, look.getOccasion(), look.getOwner());
     if (event.isEmpty()) {
       return new Dto.Look(
           look.getId(),
@@ -134,19 +138,19 @@ public class OutfitService implements ru.platform.EventHandler {
           look.getSeason(),
           look.getTemperature());
     }
-    var weather =
+    final var weather =
         look.getSeason() == null
             ? new Conditions(null, null, Air.MILD)
             : conditions(event.get(), look.getSeason(), look.getTemperature(), rules);
     return advice.describe(rules, look.getId(), event.get(), items, all, weather);
   }
 
-  public Mono<Void> delete(long owner, long id) {
+  public Mono<Void> delete(final long owner, final long id) {
     return looks.delete(owner, id);
   }
 
   @Override
-  public Mono<Void> handle(ru.platform.Event event) {
+  public Mono<Void> handle(final ru.platform.Event event) {
     return looks.invalidate(event.ownerId(), event.aggregateId());
   }
 }

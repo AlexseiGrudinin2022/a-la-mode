@@ -7,8 +7,9 @@ import reactor.test.StepVerifier;
 class TokenTest {
   @Test
   void audienceIsMandatory() {
-    String secret = java.util.UUID.randomUUID().toString();
-    String jwt = new ServiceTokens("api-gateway", secret).issue("media-service", 7, "VISITOR");
+    final String secret = java.util.UUID.randomUUID().toString();
+    final String jwt =
+        new ServiceTokens("api-gateway", secret).issue("media-service", 7, "VISITOR");
     StepVerifier.create(new ServiceTokens("media-service", secret).decoder().decode(jwt))
         .expectNextMatches(v -> v.getSubject().equals("7"))
         .verifyComplete();

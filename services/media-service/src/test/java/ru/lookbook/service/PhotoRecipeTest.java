@@ -51,17 +51,18 @@ class PhotoRecipeTest {
 
   @Test
   void newFabricAndPositionUseNewPixelsWithoutOpeningModels() throws Exception {
-    var red = tee(java.awt.Color.RED, 0);
-    var shape = templates.measure(red);
-    var step = new Step(Action.ISOLATE, Kind.TEE, Color.RED, shape.pixels().toByteArray(), null);
-    var example = render.execute(red, step);
-    var signature = templates.signature(shape, List.of(example));
+    final var red = tee(java.awt.Color.RED, 0);
+    final var shape = templates.measure(red);
+    final var step =
+        new Step(Action.ISOLATE, Kind.TEE, Color.RED, shape.pixels().toByteArray(), null);
+    final var example = render.execute(red, step);
+    final var signature = templates.signature(shape, List.of(example));
     assertThat(signature).isNotBlank();
-    var index = entry(signature, Kind.TEE);
-    var recipe = new PhotoRecipe(PhotoRecipe.VERSION, "first", Mode.SPLIT, List.of(step));
+    final var index = entry(signature, Kind.TEE);
+    final var recipe = new PhotoRecipe(PhotoRecipe.VERSION, "first", Mode.SPLIT, List.of(step));
     Mockito.when(store.templates(1)).thenReturn(Mono.just(List.of(index)));
     Mockito.when(store.load(1, index, Mode.SPLIT)).thenReturn(Mono.just(recipe));
-    var next =
+    final var next =
         photos
             .process(1, file(tee(java.awt.Color.BLUE, 20)).getBytes(), Mode.SPLIT)
             .block()
@@ -75,16 +76,16 @@ class PhotoRecipeTest {
 
   @Test
   void exactMatchUsesScriptBeforeShapeAnalysis() throws Exception {
-    var red = tee(java.awt.Color.RED, 0);
-    var step =
+    final var red = tee(java.awt.Color.RED, 0);
+    final var step =
         new Step(
             Action.WORN, Kind.TEE, Color.RED, templates.measure(red).pixels().toByteArray(), null);
-    var recipe = new PhotoRecipe(PhotoRecipe.VERSION, "same", Mode.SPLIT, List.of(step));
-    var index = entry(null, null);
+    final var recipe = new PhotoRecipe(PhotoRecipe.VERSION, "same", Mode.SPLIT, List.of(step));
+    final var index = entry(null, null);
     Mockito.when(store.fingerprint(Mockito.any(), Mockito.eq(Mode.SPLIT))).thenReturn("same");
     Mockito.when(store.exact(1, "same")).thenReturn(Mono.just(index));
     Mockito.when(store.load(1, index, Mode.SPLIT)).thenReturn(Mono.just(recipe));
-    var first = photos.process(1, file(red).getBytes(), Mode.SPLIT).block().getFirst();
+    final var first = photos.process(1, file(red).getBytes(), Mode.SPLIT).block().getFirst();
     assertThat(first.projection()).isNotNull();
     Mockito.verifyNoInteractions(analysis);
     Mockito.verify(store, Mockito.never()).templates(1);
@@ -92,11 +93,11 @@ class PhotoRecipeTest {
 
   @Test
   void uncertainOrMultipleObjectsRequireNewAnalysis() throws Exception {
-    var input = tee(java.awt.Color.RED, 0);
-    Shape shape = templates.measure(input);
-    String signature =
+    final var input = tee(java.awt.Color.RED, 0);
+    final Shape shape = templates.measure(input);
+    final String signature =
         java.util.Base64.getEncoder().encodeToString(shape.signature().toByteArray());
-    var tee = entry(signature, Kind.TEE);
+    final var tee = entry(signature, Kind.TEE);
     Mockito.when(store.templates(1))
         .thenReturn(Mono.just(List.of(tee, entry(signature, Kind.SHIRT))));
     photos.process(1, file(input).getBytes(), Mode.SPLIT).block();
@@ -120,7 +121,7 @@ class PhotoRecipeTest {
 
   @Test
   void rejectsWrongVersionModeAndOversizedMasks() {
-    var step = new Step(Action.RETOUCH, Kind.JEANS, Color.BLUE, null, null);
+    final var step = new Step(Action.RETOUCH, Kind.JEANS, Color.BLUE, null, null);
     assertThatThrownBy(() -> new PhotoRecipe(0, "old", Mode.RETOUCH, List.of(step)))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> new PhotoRecipe(PhotoRecipe.VERSION, "x", Mode.SPLIT, List.of(step)))
@@ -129,19 +130,19 @@ class PhotoRecipeTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
-  private static RecipeIndex entry(String signature, Kind kind) {
+  private static RecipeIndex entry(final String signature, final Kind kind) {
     return new RecipeIndex(null, "first", signature, kind);
   }
 
-  private static MockMultipartFile file(BufferedImage input) throws Exception {
-    var bytes = new ByteArrayOutputStream();
+  private static MockMultipartFile file(final BufferedImage input) throws Exception {
+    final var bytes = new ByteArrayOutputStream();
     ImageIO.write(input, "png", bytes);
     return new MockMultipartFile("file", bytes.toByteArray());
   }
 
-  private static BufferedImage tee(java.awt.Color color, int shift) {
-    var image = new BufferedImage(512, 512, BufferedImage.TYPE_INT_RGB);
-    var g = image.createGraphics();
+  private static BufferedImage tee(final java.awt.Color color, final int shift) {
+    final var image = new BufferedImage(512, 512, BufferedImage.TYPE_INT_RGB);
+    final var g = image.createGraphics();
     g.setColor(java.awt.Color.WHITE);
     g.fillRect(0, 0, 512, 512);
     g.setColor(color);

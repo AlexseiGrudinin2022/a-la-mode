@@ -1,4 +1,4 @@
-# Модели обработки фото
+# Модели обработки фото и текста
 
 Во время сборки Docker [скрипт подготовки](../build-tools/prepare-models.sh) сверяет каждый файл с [контрольными суммами](models.lock). Если модели нет, файл повреждён или содержит только указатель Git LFS, скрипт получает веса из исходного проекта. Резервный источник — Git LFS из ветки `develop`. Несовпадение SHA-256 после обеих попыток останавливает сборку. Локальный образ включает веса. Образ из GHCR получает их при первом запуске в отдельный кэш.
 
@@ -20,3 +20,9 @@ fastsam-s.onnx — [FastSAM](https://github.com/CASIA-IVA-Lab/FastSAM), [ONNX-э
 - [SCHP-ATR, экспорт pirocheto](https://huggingface.co/pirocheto/schp-atr-18/tree/61f4ff3c508b899904e495cefbbaff9cacadeb45/onnx) · schp-atr-18-int8-static.onnx хранится как schp-atr.onnx. Разметка 18 классов, вход RGB 512 × 512. SHA-256 4420d8db8c1f266967c89485786b01209f6d405f320fc0f87e8ced49392cefb5. [Лицензия MIT](https://github.com/GoGoDuck912/Self-Correction-Human-Parsing/blob/master/LICENSE) в LICENSE-SCHP.txt.
 - [Google MediaPipe Selfie Multiclass, экспорт senty-au](https://huggingface.co/senty-au/selfie_multiclass_256x256-ONNX/tree/6db8421a7150ac20558f2c24675078eb3a1a04d0) · onnx/model.onnx хранится как selfie.onnx. Уточнение границ одежды и кожи, вход RGB 256 × 256. SHA-256 35ec1ecd9ee7f85073c99c00020b7f6751b69506eeacf683bc8665f6117f85b0. Лицензия Apache 2.0 в LICENSE-MediaPipe.txt.
 - CLIP сравнивает признаки сцены WORN и FLAT из labels.csv вместе с оценкой MediaPipe. Обе модели запускаются локально. Оригиналы на внешние сервисы не передаются.
+
+## Текстовый подбор
+
+[RuBERT-tiny2](https://huggingface.co/cointegrated/rubert-tiny2) и [INT8-экспорт ONNX](https://huggingface.co/TrendHD/rubert-tiny2-int8) под лицензией MIT. Версия и SHA-256 весов и словаря закреплены в [models.lock](models.lock). Эти два файла загружаются при сборке Docker или первом старте образа GHCR. В Git они не записываются.
+
+Внутренний POST `/internal/v1/similarities` принимает запрос и до 24 текстов. Модель сравнивает векторы первых токенов. Сеанс открывается при первом обращении и переиспользуется независимо от очереди фотографий.

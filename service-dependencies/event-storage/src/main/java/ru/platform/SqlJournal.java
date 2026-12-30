@@ -15,7 +15,7 @@ final class SqlJournal implements Journal {
 
   @Override
   @lombok.SneakyThrows
-  public Mono<Void> append(Event e) {
+  public Mono<Void> append(final Event e) {
     return db.sql("INSERT INTO outbox(id,target,aggregate,version,payload) VALUES(:i,:t,:a,:v,:p)")
         .bind("i", e.eventId())
         .bind("t", e.target())
@@ -28,7 +28,7 @@ final class SqlJournal implements Journal {
   }
 
   @lombok.SneakyThrows
-  private Event decode(String value) {
+  private Event decode(final String value) {
     return json.readValue(value, Event.class);
   }
 
@@ -50,8 +50,8 @@ final class SqlJournal implements Journal {
   }
 
   @Override
-  public Mono<Void> settle(Lease l, boolean success) {
-    var statement =
+  public Mono<Void> settle(final Lease l, final boolean success) {
+    final var statement =
         success
             ? db.sql("DELETE FROM outbox WHERE id=:i AND lease=:l")
             : db.sql(
@@ -71,7 +71,7 @@ final class SqlJournal implements Journal {
   }
 
   @Override
-  public Mono<Boolean> accept(Event e) {
+  public Mono<Boolean> accept(final Event e) {
     return db.sql(
             "INSERT INTO inbox(source,id,aggregate,version) VALUES(:s,:i,:a,:v) ON CONFLICT DO"
                 + " NOTHING")
@@ -85,7 +85,7 @@ final class SqlJournal implements Journal {
   }
 
   @Override
-  public Mono<Void> retry(UUID id) {
+  public Mono<Void> retry(final UUID id) {
     return db.sql("UPDATE outbox SET attempts=0,dead=false,due=now() WHERE id=:i AND dead")
         .bind("i", id)
         .fetch()

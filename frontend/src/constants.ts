@@ -16,7 +16,6 @@ export const LIMITS = {
   temperatureMax: 60,
   recommendations: 6,
   offer: 90,
-  productUrl: 600,
   item: 80,
   batch: 24,
   variants: 10_000,
