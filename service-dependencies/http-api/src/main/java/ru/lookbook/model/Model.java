@@ -167,7 +167,8 @@ public final class Model {
   public record Batch(@NotEmpty @Size(max = Limits.BATCH_ITEMS) List<@NotNull @Valid Edit> items) {}
 
   /** Предложение покупки со ссылками и объяснением выбора. */
-  public record Product(String id, String name, String url, String search, String reason) {}
+  public record Product(
+      String id, String name, String url, String search, String reason, String details) {}
 
   /** Город или координаты устройства, смещение времени и признак работы без сети. */
   public record City(

@@ -660,6 +660,22 @@ video {
   border-bottom: none;
   padding-bottom: 0;
 }
+.offerDetails, .offerNote {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #645e62;
+}
+.offerDetails {
+  margin: 4px 0;
+}
+.offerNote {
+  margin-top: 12px;
+}
+.suggestions .product:has(+ .offerNote) {
+  border: none;
+  padding-bottom: 4px;
+}
 .productInfo p {
   font-size: 14px;
   margin-top: 3px;

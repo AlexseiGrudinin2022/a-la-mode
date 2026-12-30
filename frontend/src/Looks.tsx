@@ -68,6 +68,7 @@ function ProductLink({ p }: { p: Product }) {
   return (
     <div className="productInfo">
       <strong>{p.name}</strong>
+      {p.details && <span className="offerDetails">{p.details}</span>}
       {p.reason && <p>{p.reason}</p>}
       <div className="row links">
         <a href={p.url} target="_blank" rel="noopener noreferrer">
@@ -364,6 +365,9 @@ export function Stylist({ saved, demo, close, purchases, order, refresh, add, ci
                 </div>
               )
             })}
+            {look.suggestions.length > 0 && (
+              <small className="offerNote">На Ozon проверьте цвет, размер и наличие выбранной модели.</small>
+            )}
           </div>
         </>
       )}

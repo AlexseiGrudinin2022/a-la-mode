@@ -15,19 +15,25 @@
     "id": "boots",
     "name": "Чёрные челси",
     "match": "челси|ботин",
-    "url": "https://www.ozon.ru/product/botinki-chelsi-kari-3291516819/"
+    "url": "https://www.ozon.ru/product/botinki-chelsi-kari-3291516819/",
+    "details": "Kari · чёрные · демисезонные",
+    "query": "чёрные ботинки челси демисезонные"
   },
   {
     "id": "bag",
     "name": "Сумка кросс-боди",
     "match": "сумк|кросс-боди",
-    "url": "https://www.ozon.ru/product/sumka-zhenskaya-cherez-plecho-naturalnaya-kozha-chernaya-kross-bodi-malenkaya-na-tsepochke-4100008601/"
+    "url": "https://www.ozon.ru/product/sumka-zhenskaya-cherez-plecho-naturalnaya-kozha-chernaya-kross-bodi-malenkaya-na-tsepochke-4100008601/",
+    "details": "Чёрная кросс-боди с принтом · цепочка",
+    "query": "сумка чёрная кросс-боди на цепочке"
   },
   {
     "id": "belt",
     "name": "Чёрный ремень",
     "match": "ремен",
-    "url": "https://www.ozon.ru/product/remen-muzhskoy-chernyy-klassicheskiy-dlya-bryuk-i-dzhinsov-v-podarochnom-tubuse-stalnaya-4468750079/"
+    "url": "https://www.ozon.ru/product/remen-muzhskoy-chernyy-klassicheskiy-dlya-bryuk-i-dzhinsov-v-podarochnom-tubuse-stalnaya-4468750079/",
+    "details": "Мужской · ширина 4 см · длина 125 см",
+    "query": "чёрный классический ремень для брюк"
   },
   {
     "id": "sneakers",
@@ -63,7 +69,9 @@
     "id": "scarf",
     "name": "Шёлковый платок",
     "match": "платок|шарф",
-    "url": "https://www.ozon.ru/product/platok-shopis-shelkovyy-platok-na-golovu-i-sheyu-5711184375/"
+    "url": "https://www.ozon.ru/product/platok-shopis-shelkovyy-platok-na-golovu-i-sheyu-5711184375/",
+    "details": "SHOPIS · искусственный шёлк · 90 × 90 см",
+    "query": "платок в горох на шею искусственный шёлк"
   },
   {
     "id": "choker",
@@ -87,12 +95,52 @@
     "id": "puffer",
     "name": "Утеплённый пуховик",
     "match": "пуховик|парка|утеплённ|утепленн|зимн.*куртк|куртк.*зимн",
-    "url": "https://www.ozon.ru/product/puhovik-moon-love-uteplennyy-1756654769/"
+    "url": "https://www.ozon.ru/product/puhovik-moon-love-uteplennyy-1756654769/",
+    "details": "Moon Love · чёрный · от −30 до −5 °C",
+    "query": "пуховик чёрный зимний от -30 до -5",
+    "minimum": -30,
+    "maximum": -5
   },
   {
     "id": "knit",
     "name": "Тёплый вязаный свитер",
     "match": "свитер|джемпер|толстовк|худи",
-    "url": "https://www.ozon.ru/product/sviter-salset-oversayz-vyazanyy-teplyy-1850988077/"
+    "url": "https://www.ozon.ru/product/sviter-salset-oversayz-vyazanyy-teplyy-1850988077/",
+    "details": "Salset · бежевый · свободный крой",
+    "query": "свитер тёплый вязаный бежевый свободный крой"
+  },
+  {
+    "id": "beanie",
+    "name": "Вязаная шапка бини",
+    "match": "шапк|бини",
+    "url": "https://www.ozon.ru/product/shapka-bini-step-zhenskaya-zimnyaya-vyazannaya-1-sht-2887804920/",
+    "details": "СТЕПЬ · чёрная · с отворотом",
+    "query": "чёрная шапка бини зимняя вязаная с отворотом"
+  },
+  {
+    "id": "midseason",
+    "name": "Утеплённая куртка с капюшоном",
+    "match": "куртк|пальто|парка|пуховик",
+    "url": "https://www.ozon.ru/product/kurtka-monteely-demisezonnaya-s-kapyushonom-1888192113/",
+    "details": "MONTEELY · чёрная · от −5 до +10 °C",
+    "query": "куртка чёрная утеплённая демисезонная с капюшоном",
+    "minimum": -5,
+    "maximum": 10
+  },
+  {
+    "id": "winterBoots",
+    "name": "Зимние ботинки",
+    "match": "челси|ботин|сапог",
+    "url": "https://www.ozon.ru/product/botinki-chelsi-baden-botinki-zhenskie-naturalnaya-kozha-1202115119/",
+    "details": "Baden · чёрные · зимние",
+    "query": "чёрные ботинки зимние утеплённые"
+  },
+  {
+    "id": "greyKnit",
+    "name": "Тёмно-серый свитер",
+    "match": "свитер|джемпер|толстовк|худи",
+    "url": "https://www.ozon.ru/product/sviter-salset-oversayz-vyazanyy-teplyy-1850988015/",
+    "details": "Salset · тёмно-серый · свободный крой",
+    "query": "свитер тёплый тёмно-серый вязаный"
   }
 ]

@@ -54,6 +54,8 @@ docker compose -p alamode-qa down
 
 ## В планах · Wildberries и выбор магазина
 
+[OutfitHarmony](services/outfit-service/src/main/java/ru/lookbook/service/OutfitHarmony.java) сопоставляет стили и оттенки. [OutfitPurchaseService](services/outfit-service/src/main/java/ru/lookbook/service/OutfitPurchaseService.java) проверяет пробелы, температуру и дубли. [Сведения о карточках](service-dependencies/shopping-api/src/main/resources/products.json) относятся к конкретным ссылкам и обновляются вручную. Сценарий зимней прогулки покрывает [WinterOutfitTest](services/outfit-service/src/test/java/ru/lookbook/service/WinterOutfitTest.java).
+
 Сейчас доступны ссылки на Ozon. Цель следующего этапа — дать человеку выбор, где искать рекомендованную вещь.
 
 - [ ] Добавить три варианта в личные настройки покупок. Пользователь выбирает Ozon, Wildberries или оба магазина. По умолчанию оставить Ozon.

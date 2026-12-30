@@ -31,7 +31,7 @@ export type Edit = {
 export type Item = Edit & { id: number; demo: boolean; photoId: string }
 export type Projection = { x: number; y: number; width: number; height: number }
 export type Preview = { projection?: Projection; draft: string; image: string; kind: string; color: string }
-export type Product = { id: string; name: string; url: string; search: string; reason: string }
+export type Product = { id: string; name: string; url: string; search: string; reason: string; details: string }
 export type Season = 'WINTER' | 'SPRING' | 'SUMMER' | 'AUTUMN'
 export type Weather = {
   refreshInSeconds: number
