@@ -100,7 +100,7 @@ export function Purchases({
               </button>
             </article>
           ))}
-          <p>В списке сохраняется то, что вы ищете. Предложения обновляются при открытии. Проверьте размер, цену и наличие на Ozon.</p>
+          <p>В списке сохраняется то, что вы ищете. Предложения обновляются при открытии. Проверьте размер, цену и наличие в магазине.</p>
         </div>
       )}
     </section>
@@ -348,7 +348,7 @@ export function Stylist({ saved, demo, close, purchases, order, refresh, add, ci
               )
             })}
             {look.suggestions.length > 0 && (
-              <small className="offerNote">На Ozon проверьте цвет, размер и наличие выбранной модели.</small>
+              <small className="offerNote">В магазине проверьте цвет, размер и наличие выбранной модели.</small>
             )}
           </div>
         </>

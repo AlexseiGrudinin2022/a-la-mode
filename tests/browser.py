@@ -108,16 +108,45 @@ with sync_playwright() as pw:
         click('Удалить')
         page.get_by_text('Сохраните первый образ').wait_for()
         # Детерминированное представление карточек независимо от доступа тестовой машины к магазину.
+        from time import time
+        from urllib.parse import parse_qs, urlparse
+        searches = []
+        stores = ['Ozon', 'Wildberries']
         def available(route):
+            params = parse_qs(urlparse(route.request.url).query)
+            shop = params.get("store", [stores[0]])[0]
+            searches.append(shop)
+            if len(searches) == 1:
+                route.fulfill(json={
+                    'marketplace':shop, 'stores':stores, 'search':'https://www.ozon.ru/search/?text=test',
+                    'query':'тест', 'neural':False, 'choices':[],
+                    'pause':{'verificationRequired':True, 'retryAt':int(time()*1000)+1200},
+                })
+                return
+            if shop == 'Wildberries':
+                route.fulfill(json={
+                    'marketplace':shop, 'stores':stores, 'search':'https://www.wildberries.ru/catalog/0/search.aspx',
+                    'query':'тест','neural':False,'choices':[],
+                })
+                return
             route.fulfill(json={
-                'marketplace':'Ozon','search':'https://www.ozon.ru/search/?text=test',
+                'marketplace':shop,'stores':stores,'search':'https://www.ozon.ru/search/?text=test',
                 'query':'тест','neural':True,'checkedAt':'2026-01-01T10:00:00Z',
                 'choices':[{'name':'Тестовая вещь для проверки отображения предложений',
                             'url':'https://www.ozon.ru/product/42/','price':3000,'rating':4.8}],
             })
         page.route('**/api/purchases/matches?*',available)
         click('Покупки')
+        page.get_by_text('Ozon просит пройти проверку').wait_for()
+        btn('Проверить снова').wait_for()
+        assert searches == ['Ozon']
+        click('Проверить снова')
         page.locator('.marketChoices a').first.wait_for()
+        click('Wildberries')
+        page.get_by_text('Искать на Wildberries').wait_for()
+        click('Ozon')
+        page.locator('.marketChoices a').first.wait_for()
+        assert searches == ['Ozon', 'Ozon', 'Wildberries', 'Ozon']
         page.get_by_text('Найти аналоги').first.wait_for()
         assert 'Выбор нейросети' in page.locator('.marketChoices').first.inner_text()
         for width in (320,390,768,1024):

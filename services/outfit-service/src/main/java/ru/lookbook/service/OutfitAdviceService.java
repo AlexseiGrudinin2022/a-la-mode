@@ -8,7 +8,7 @@ import ru.lookbook.dto.Dto.EventRule;
 import ru.lookbook.dto.Dto.Item;
 import ru.lookbook.service.SeasonalStyleService.Conditions;
 
-/** Объединяет советы администратора, недостающие группы одежды и рекомендации Ozon. */
+/** Объединяет советы администратора, недостающие группы одежды и рекомендации магазинов. */
 @RequiredArgsConstructor
 @Service
 class OutfitAdviceService {

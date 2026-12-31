@@ -8,6 +8,8 @@ services:
     image: ghcr.io/alexseigrudinin2022/a-la-mode-media-service:${CHANNEL:-develop}
   outfit-service:
     image: ghcr.io/alexseigrudinin2022/a-la-mode-outfit-service:${CHANNEL:-develop}
+  marketplace-service:
+    image: ghcr.io/alexseigrudinin2022/a-la-mode-marketplace-service:${CHANNEL:-develop}
   shopping-service:
     image: ghcr.io/alexseigrudinin2022/a-la-mode-shopping-service:${CHANNEL:-develop}
   weather-service:

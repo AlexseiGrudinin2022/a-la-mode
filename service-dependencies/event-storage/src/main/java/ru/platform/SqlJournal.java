@@ -1,6 +1,6 @@
 package ru.platform;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.util.UUID;
 import org.springframework.r2dbc.core.DatabaseClient;
 import reactor.core.publisher.Flux;
@@ -14,7 +14,6 @@ final class SqlJournal implements Journal {
   private final JournalSettings settings;
 
   @Override
-  @lombok.SneakyThrows
   public Mono<Void> append(final Event e) {
     return db.sql("INSERT INTO outbox(id,target,aggregate,version,payload) VALUES(:i,:t,:a,:v,:p)")
         .bind("i", e.eventId())
@@ -27,7 +26,6 @@ final class SqlJournal implements Journal {
         .then();
   }
 
-  @lombok.SneakyThrows
   private Event decode(final String value) {
     return json.readValue(value, Event.class);
   }

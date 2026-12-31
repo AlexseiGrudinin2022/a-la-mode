@@ -52,7 +52,7 @@ public class WebConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  Json json(final com.fasterxml.jackson.databind.ObjectMapper mapper) {
+  Json json(final tools.jackson.databind.ObjectMapper mapper) {
     return new Json(mapper);
   }
 }

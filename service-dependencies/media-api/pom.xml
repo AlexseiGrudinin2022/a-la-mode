@@ -11,7 +11,7 @@
   <dependencies>
     <dependency><groupId>ru.lookbook</groupId><artifactId>http-api</artifactId></dependency>
     <dependency><groupId>org.springframework</groupId><artifactId>spring-webflux</artifactId></dependency>
-    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
+    <dependency><groupId>tools.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
     <dependency><groupId>jakarta.annotation</groupId><artifactId>jakarta.annotation-api</artifactId></dependency>
   </dependencies>
   <build>

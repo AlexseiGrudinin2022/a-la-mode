@@ -2,10 +2,8 @@
 import json
 import os
 import subprocess
-from pathlib import Path
-
-
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 
 def graph():
@@ -26,7 +24,8 @@ def graph():
 def select(paths):
     workflow = {".github/workflows/build.yml", ".github/changes.py", ".github/test_changes.py"}
     everything = bool(paths & workflow)
-    clients = everything or ".github/release.sh" in paths
+    # Для полного выпуска клиентов есть отдельный ручной запуск.
+    clients = ".github/release.sh" in paths
     images = everything or bool(paths & {"docker-compose.yml", "compose.registry.yml", ".github/publish-image.sh"})
     rebuild = images or bool(paths & {"pom.xml", "service-dependencies/pom.xml", ".dockerignore", "Dockerfile"})
     modules = graph()
@@ -59,7 +58,7 @@ def changed_paths():
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     before = event.get("before") or event.get("pull_request", {}).get("base", {}).get("sha")
     if not before or before == "0" * 40:
-        return {".github/workflows/build.yml"}
+        return {".github/workflows/build.yml", ".github/release.sh"}
     diff = subprocess.check_output(
         ["git", "diff", "--no-renames", "--name-only", "-z", before, os.environ["GITHUB_SHA"], "--"]
     )

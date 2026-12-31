@@ -20,7 +20,7 @@ import ru.lookbook.service.WeatherService;
 @RequiredArgsConstructor
 @RestController
 public class WeatherController implements WeatherApi {
-  private final com.fasterxml.jackson.databind.ObjectMapper json;
+  private final tools.jackson.databind.ObjectMapper json;
   private final WeatherService service;
   private final ConnectionService connection;
   private final ApiMapper mapper;

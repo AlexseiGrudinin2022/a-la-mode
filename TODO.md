@@ -6,14 +6,15 @@
 
 | Модуль | Маршруты и ответственность | Владелец данных |
 |---|---|---|
-| [api-gateway](services/api-gateway/src/main/java/ru/lookbook) | Вход, выход, CSRF, роль на каждый запрос, маршрутизация, объединение OpenAPI | Сессия в памяти, cookie ALAMODE_SESSION |
-| [auth-service](services/auth-service/src/main/java/ru/lookbook) | Регистрация посетителя, BCrypt, пользователи и изменение роли. Проверка аудитории событий | [auth](services/auth-service/src/main/resources/db/migration) |
-| [wardrobe-service](services/wardrobe-service/src/main/java/ru/lookbook) | Конфигурация, категории, демонстрационные и личные вещи, пакетная запись, избранное | [wardrobe](services/wardrobe-service/src/main/resources/db/migration) |
-| [media-service](services/media-service/src/main/java/ru/lookbook) | Черновики, проверка и повтор сценариев, каталог, MinIO, история фото и отложенная очистка | [media](services/media-service/src/main/resources/db/migration), users/&lt;id&gt;/ |
-| [ai-service](services/ai-service/src/main/java/ru/lookbook) | POST /internal/v1/analyses принимает фото и режим, POST /internal/v1/similarities сравнивает тексты | [Пять моделей фото, RuBERT и лицензии](services/ai-service/models), фото не сохраняет |
-| [outfit-service](services/outfit-service/src/main/java/ru/lookbook) | События и общие правила с проверкой ревизии, ранжирование, рекомендации, образы, PNG | [outfit](services/outfit-service/src/main/resources/db/migration) |
-| [shopping-service](services/shopping-service/src/main/java/ru/lookbook) | Покупки, поиск по Ozon, ранжирование и кеш | [shopping](services/shopping-service/src/main/resources/db/migration) |
-| [weather-service](services/weather-service/src/main/java/ru/lookbook) | Координаты и местная дата. API Яндекса при наличии ключа → страница Яндекса → Open-Meteo → норма WorldClim | Локальные справочники, почасовой кэш |
+| [api-gateway](services/api-gateway/README.md) | Вход, выход, CSRF, роль на каждый запрос, маршрутизация, OpenAPI только для администратора | Сессия в памяти, cookie ALAMODE_SESSION |
+| [auth-service](services/auth-service/README.md) | Регистрация посетителя, BCrypt, пользователи и изменение роли. Проверка аудитории событий | [auth](services/auth-service/src/main/resources/db/migration) |
+| [wardrobe-service](services/wardrobe-service/README.md) | Конфигурация, категории, демонстрационные и личные вещи, пакетная запись, избранное | [wardrobe](services/wardrobe-service/src/main/resources/db/migration) |
+| [media-service](services/media-service/README.md) | Черновики, проверка и повтор сценариев, каталог, MinIO, история фото и отложенная очистка | [media](services/media-service/src/main/resources/db/migration), users/&lt;id&gt;/ |
+| [ai-service](services/ai-service/README.md) | POST /internal/v1/analyses принимает фото и режим, POST /internal/v1/similarities сравнивает тексты | [Пять моделей фото, RuBERT и лицензии](services/ai-service/models), фото не сохраняет |
+| [outfit-service](services/outfit-service/README.md) | События и общие правила с проверкой ревизии, ранжирование, рекомендации, образы, PNG | [outfit](services/outfit-service/src/main/resources/db/migration) |
+| [shopping-service](services/shopping-service/README.md) | Покупки, запросы к каталогу, ранжирование, квоты и кеш | [shopping](services/shopping-service/src/main/resources/db/migration) |
+| [marketplace-service](services/marketplace-service/README.md) | POST /internal/v1/marketplace/search, локальный или сетевой YML, проверка цен и наличия, пауза после отказа | Без БД. [Источники и ограничения](services/marketplace-service/README.md) |
+| [weather-service](services/weather-service/README.md) | Координаты и местная дата. API Яндекса при наличии ключа → страница Яндекса → Open-Meteo → норма WorldClim | Локальные справочники, почасовой кэш |
 
 Сервисы и Nginx используют общий внутренний `SERVICE_PORT`. Внешние порты задаются отдельно. Для погоды в .env доступны `OPEN_METEO_ENABLED`, `WEATHER_REQUEST_TIMEOUT` на источник и `WEATHER_RETRY_DELAY` для кэша неудачных попыток. [WeatherFallbackTest](services/weather-service/src/test/java/ru/lookbook/service/WeatherFallbackTest.java) проверяет порядок и изоляцию ключа на локальных HTTP-ответах.
 
@@ -52,22 +53,24 @@ docker compose -p alamode-qa down
 
 Браузерный сценарий использует установленный Edge и тестовую камеру. Для Chromium задайте пустой BROWSER_CHANNEL и установите браузер Playwright. Последние два сценария останавливают компоненты стенда, меняют только данные созданного посетителя и проверяют восстановление. Запускайте их последовательно. Папки db/alamode-qa сохраняются.
 
-## В планах · Wildberries и выбор магазина
+## Подбор товаров и выбор магазина
 
-[OutfitHarmony](services/outfit-service/src/main/java/ru/lookbook/service/OutfitHarmony.java) сопоставляет стили и оттенки. [OutfitPurchaseService](services/outfit-service/src/main/java/ru/lookbook/service/OutfitPurchaseService.java) проверяет пробелы, температуру и дубли. [Критерии поиска](service-dependencies/shopping-api/src/main/resources/needs.json) можно уточнить в админке. RuBERT выбирает запрос и сравнивает подходящие предложения. Для Ozon проверяются цена, наличие и адрес, при ошибке остаётся ссылка на поиск. Сценарий зимней прогулки покрывает [WinterOutfitTest](services/outfit-service/src/test/java/ru/lookbook/service/WinterOutfitTest.java).
+[OutfitHarmony](services/outfit-service/src/main/java/ru/lookbook/service/OutfitHarmony.java) сопоставляет стили и оттенки. [OutfitPurchaseService](services/outfit-service/src/main/java/ru/lookbook/service/OutfitPurchaseService.java) проверяет пробелы, температуру и дубли. [Критерии поиска](service-dependencies/shopping-api/src/main/resources/needs.json) можно уточнить в админке. RuBERT выбирает запрос и сравнивает подходящие предложения. Для каждого каталога проверяются цена, наличие и адрес, при ошибке остаётся ссылка на поиск. Сценарий зимней прогулки покрывает [WinterOutfitTest](services/outfit-service/src/test/java/ru/lookbook/service/WinterOutfitTest.java).
 
-Сейчас работает Ozon. Для второго магазина реализовать [Marketplace](services/shopping-service/src/main/java/ru/lookbook/service/Marketplace.java) и зарегистрировать адаптер с именем Wildberries. Метод GET /api/purchases/matches принимает параметр store. Отдельные кеши, квоты и проверка адресов у каждого магазина.
-
-- [ ] Добавить три варианта в личные настройки покупок. Пользователь выбирает Ozon, Wildberries или оба магазина. По умолчанию оставить Ozon.
-- [ ] Добавить источник предложений Wildberries и тесты его ответов. Разрешать только подтверждённые карточки с домена магазина.
-- [ ] В «Что докупить» и «Покупках» показывать одну строку на вещь. В режиме двух магазинов дать отдельные ссылки на карточку и поиск по названию для каждой площадки. Если прямой ссылки нет, оставить поиск и явно подписать его.
-- [ ] Сохранять список и отметку «Куплено» при смене магазина. Проверить все три режима, отсутствие одной ссылки и отсутствие дублей в личном и демонстрационном гардеробах.
-- [ ] После выпуска обновить руководство и показать на одном примере, как сравнить варианты в двух магазинах.
+- [x] [Каталоги](services/marketplace-service/README.md) подключаются списком `MARKETPLACES`. Ozon включён по умолчанию. Для Wildberries и Яндекс Маркета подключаются локальные YML.
+- [x] Отдельные кеши, квоты и проверка адресов. На карточке вещи можно выбрать магазин. Переключение не создаёт дубликатов в списке. Проверка доступа на Ozon не блокирует другие магазины.
+- [x] Пример сравнения покупок в [руководстве](03-user-guide-v2.0.pdf).
+- [ ] Сохранять предпочтения по магазинам в профиле.
+- [ ] При появлении разрешённых сетевых источников добавить автоматическое обновление каталогов Wildberries и Яндекс Маркета.
 
 ## Журнал проверки
 
+- [x] Роли проверяются на маршрутах OpenAPI и администрирования. Доступ к внутренним методам ограничен вызывающим сервисом. [Модель доступа](SECURITY.md).
+- [x] Смена площадки и ручное обновление проверяются в [браузерном сценарии](tests/browser.py). Для повторяемости он использует локальные ответы каталога.
+- [x] Проверки [.github/test_changes.py](.github/test_changes.py) подтверждают выбор сервисов и React без выпуска установщиков при изменении теста выбора компонентов.
+
 - [x] Базовый контракт проверен на develop и master до переноса. Снимок джинсов и PNG прогулки сравниваются по SHA-256.
-- [x] Maven и OpenAPI, общие стартеры, WebFlux, роли и изоляция схем. Поддерживаются полный reactor и выборка с -pl и -am.
+- [x] Maven и OpenAPI, общие стартеры, WebFlux, роли и изоляция схем. В Docker и Actions выполняется clean install общих модулей, затем отдельная сборка сервисов с их JAR и проверками без -am. Для одного приложения передайте --build-arg SERVICE_MODULES=services/ai-service.
 - [x] Разделение рендера и анализа. Точный повтор одного предмета и 12 вещей после рестарта медиа без AI, два одновременных повтора, чужой аккаунт, новый кадр и повреждённая контрольная сумма.
 - [x] Пакет с недоступным вторым черновиком, отказ MinIO, повтор, очистка файлов, две версии снимка и проверка владельца.
 - [x] Удаление при остановленном получателе, рестарт отправителя, повтор подтверждённого события и отсутствие второго эффекта.

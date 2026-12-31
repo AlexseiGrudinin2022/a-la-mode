@@ -10,6 +10,7 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.JwtValidators;
@@ -44,14 +45,30 @@ public final class ServiceTokens {
         .getTokenValue();
   }
 
+  /** Пользовательскую роль передаёт только шлюз после проверки сессии. */
+  private static boolean allowedIdentity(final Jwt jwt) {
+    final String issuer = jwt.getClaimAsString("iss");
+    final String role = jwt.getClaimAsString("role");
+    final String subject = jwt.getSubject();
+    if (issuer == null || subject == null || !subject.matches("0|[1-9][0-9]{0,18}")) {
+      return false;
+    }
+    if ("SERVICE".equals(role)) {
+      return "api-gateway".equals(issuer) || issuer.matches("[a-z]+-service");
+    }
+    return "api-gateway".equals(issuer) && !"0".equals(subject)
+        && ("ADMIN".equals(role) || "VISITOR".equals(role));
+  }
+
   NimbusReactiveJwtDecoder decoder() {
     final var decoder = NimbusReactiveJwtDecoder.withSecretKey(key).build();
     decoder.setJwtValidator(
         new DelegatingOAuth2TokenValidator<>(
             JwtValidators.createDefault(),
             jwt ->
-                jwt.getAudience().contains(app)
-                        && jwt.getClaimAsString("iss").matches("api-gateway|[a-z]+-service")
+                jwt.getAudience() != null
+                        && jwt.getAudience().contains(app)
+                        && allowedIdentity(jwt)
                         && jwt.getExpiresAt() != null
                         && jwt.getExpiresAt().isAfter(Instant.now())
                     ? OAuth2TokenValidatorResult.success()

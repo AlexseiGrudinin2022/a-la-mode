@@ -175,6 +175,9 @@ public final class Model {
   /** Проверенная выдача магазина на момент запроса. */
   public record Listing(String name, String url, int price, Double rating) {}
 
+  /** Причина и срок ограничения доступа. Время указано в миллисекундах Unix. */
+  public record CatalogPause(boolean verificationRequired, long retryAt) {}
+
   /** Результат сравнения предложений с резервным поиском. */
   public record Matches(
       String marketplace,
@@ -182,7 +185,9 @@ public final class Model {
       String query,
       boolean neural,
       String checkedAt,
-      List<Listing> choices) {}
+      List<Listing> choices,
+      List<String> stores,
+      CatalogPause pause) {}
 
   /** Город или координаты устройства, смещение времени и признак работы без сети. */
   public record City(

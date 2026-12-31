@@ -27,7 +27,7 @@ public class ApiErrors {
       case ResponseStatusException ex -> ex.getBody();
       case DataBufferLimitException ex ->
           ProblemDetail.forStatusAndDetail(
-              HttpStatus.PAYLOAD_TOO_LARGE, "Фото превышает допустимый размер.");
+              HttpStatus.CONTENT_TOO_LARGE, "Фото превышает допустимый размер.");
       case java.util.concurrent.RejectedExecutionException ex ->
           ProblemDetail.forStatusAndDetail(
               HttpStatus.SERVICE_UNAVAILABLE, "Очередь заполнена. Повторите позже.");

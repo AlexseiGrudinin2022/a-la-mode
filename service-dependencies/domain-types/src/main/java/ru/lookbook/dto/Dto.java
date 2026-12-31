@@ -158,6 +158,12 @@ public final class Dto {
   /** Проверенная выдача магазина на момент запроса. */
   public record Listing(String name, String url, int price, Double rating) {}
 
+  /** Причина и срок ограничения доступа. Время указано в миллисекундах Unix. */
+  public record CatalogPause(boolean verificationRequired, long retryAt) {}
+
+  /** Внутренний ответ каталога без пользовательских данных. */
+  public record CatalogResult(List<Listing> items, CatalogPause pause) {}
+
   /** Результат сравнения предложений с резервным поиском. */
   public record Matches(
       String marketplace,
@@ -165,7 +171,9 @@ public final class Dto {
       String query,
       boolean neural,
       String checkedAt,
-      List<Listing> choices) {}
+      List<Listing> choices,
+      List<String> stores,
+      CatalogPause pause) {}
 
   /** Город или координаты устройства, смещение времени и признак работы без сети. */
   public record City(

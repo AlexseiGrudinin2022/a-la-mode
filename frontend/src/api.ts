@@ -34,6 +34,8 @@ export type Preview = { projection?: Projection; draft: string; image: string; k
 export type Product = { id: string; name: string; search: string; reason: string; details: string; style: string | null; air: string | null }
 export type Matches = {
   marketplace: string
+  stores: string[]
+  pause?: { verificationRequired: boolean; retryAt: number } | null
   search: string
   query: string
   neural: boolean

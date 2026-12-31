@@ -1,7 +1,5 @@
 package ru.lookbook.service;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
@@ -14,13 +12,12 @@ import ru.lookbook.dto.Catalog.Kind;
 import ru.lookbook.dto.Catalog.Style;
 import ru.lookbook.dto.Dto;
 
-/** Формирует предложения Ozon. */
+/** Формирует предложения и резервный поиск. */
 @RequiredArgsConstructor
 @Service
 public class ProductLinks {
-  private static final String OZON_SEARCH = "https://www.ozon.ru/search/?text=";
-
   private final ProductCatalogService catalog;
+  private final StoreDirectory stores;
 
   Dto.Offer offer(final Dto.Settings rules, final String key) {
     return rules.offers().stream()
@@ -28,10 +25,6 @@ public class ProductLinks {
         .findFirst()
         .orElseThrow(
             () -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Неизвестный тип покупки."));
-  }
-
-  static String search(final String query) {
-    return OZON_SEARCH + URLEncoder.encode(query, StandardCharsets.UTF_8);
   }
 
   /**
@@ -45,7 +38,8 @@ public class ProductLinks {
       final Air air) {
     final var entry = offer(rules, key);
     final String query = (entry.name() + " " + entry.keywords()).strip();
-    return new Dto.Product(key, entry.name(), search(query), reason, entry.keywords(), style, air);
+    return new Dto.Product(
+        key, entry.name(), stores.primary().searchUrl(query), reason, entry.keywords(), style, air);
   }
 
   /** Утеплённые брюки не заменяют куртку, а кепка не заменяет зимнюю шапку. */

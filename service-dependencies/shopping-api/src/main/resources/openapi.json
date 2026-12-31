@@ -2,65 +2,121 @@
   "openapi": "3.0.3",
   "info": {
     "title": "shopping",
-    "version": "1.1.0"
+    "version": "2.0.0"
   },
   "paths": {
-    "/internal/v1/products/{id}": {
-      "get": {
+    "/internal/v1/marketplace/search": {
+      "post": {
         "tags": [
-          "Shopping"
+          "Marketplace"
         ],
-        "operationId": "product",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Product"
-                }
+        "operationId": "searchMarketplace",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogQuery"
               }
             }
           }
         },
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "in": "path"
+        "responses": {
+          "200": {
+            "description": "Карточки выбранного магазина или действующее ограничение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogPage"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Источник недоступен"
+          },
+          "400": {
+            "description": "Магазин отключён или запрос некорректен"
           }
-        ]
+        }
       }
     }
   },
   "components": {
     "schemas": {
-      "Product": {
+      "CatalogQuery": {
         "type": "object",
+        "required": [
+          "query",
+          "store"
+        ],
         "properties": {
-          "id": {
-            "type": "string"
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
           },
+          "store": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "CatalogItem": {
+        "type": "object",
+        "required": [
+          "name",
+          "url",
+          "price"
+        ],
+        "properties": {
           "name": {
             "type": "string"
           },
-          "search": {
+          "url": {
             "type": "string"
           },
-          "reason": {
-            "type": "string"
+          "price": {
+            "type": "integer",
+            "minimum": 1
           },
-          "details": {
-            "type": "string"
+          "rating": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CatalogPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogItem"
+            }
           },
-          "style": {
-            "type": "string"
+          "pause": {
+            "$ref": "#/components/schemas/CatalogPause"
+          }
+        }
+      },
+      "CatalogPause": {
+        "type": "object",
+        "required": [
+          "verificationRequired",
+          "retryAt"
+        ],
+        "properties": {
+          "verificationRequired": {
+            "type": "boolean"
           },
-          "air": {
-            "type": "string"
+          "retryAt": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       }

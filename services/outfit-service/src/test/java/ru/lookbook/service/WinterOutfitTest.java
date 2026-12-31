@@ -2,7 +2,7 @@ package ru.lookbook.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +30,7 @@ class WinterOutfitTest {
   void setup() throws IOException {
     final var mapper = new ObjectMapper();
     final var catalog = new ProductCatalogService(mapper);
-    final var links = new ProductLinks(catalog);
+    final var links = new ProductLinks(catalog, new StoreDirectory("ozon"));
     settings =
         new Dto.Settings(
             0L,
