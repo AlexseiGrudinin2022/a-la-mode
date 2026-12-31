@@ -19,13 +19,6 @@
       <plugin>
         <groupId>org.openapitools</groupId>
         <artifactId>openapi-generator-maven-plugin</artifactId>
-        <executions>
-          <execution>
-            <id>generate-contract</id>
-            <phase>generate-sources</phase>
-            <goals><goal>generate</goal></goals>
-          </execution>
-        </executions>
         <configuration>
           <apiPackage>ru.contract.ai.api</apiPackage>
           <modelPackage>ru.contract.ai.model</modelPackage>

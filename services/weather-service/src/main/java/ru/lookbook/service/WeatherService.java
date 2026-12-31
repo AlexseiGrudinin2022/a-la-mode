@@ -25,13 +25,6 @@ public class WeatherService {
     return observations.configured();
   }
 
-  /** Проверяет наличие указанного города в локальном справочнике. */
-  public void validateCity(final String city) {
-    if (!city.isBlank()) {
-      locations.city(city);
-    }
-  }
-
   /** Получает норму для города без обращения к сети. */
   public Dto.Weather normal(final String city) {
     return result(locations.city(Seasons.fallbackCity(city)), null);

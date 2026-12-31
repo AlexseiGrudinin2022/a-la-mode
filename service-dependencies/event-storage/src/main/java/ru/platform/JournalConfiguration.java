@@ -7,18 +7,18 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.r2dbc.core.DatabaseClient;
+import org.springframework.data.r2dbc.core.R2dbcEntityOperations;
 
 /** Автоконфигурация event-storage. */
 @AutoConfiguration
 @EnableConfigurationProperties(JournalSettings.class)
-@ConditionalOnClass(DatabaseClient.class)
+@ConditionalOnClass(R2dbcEntityOperations.class)
 @ConditionalOnProperty(name = "platform.event.enabled", matchIfMissing = true)
 public class JournalConfiguration {
   @Bean
   @ConditionalOnMissingBean
   Journal journal(
-      final DatabaseClient db, final ObjectMapper mapper, final JournalSettings settings) {
+      final R2dbcEntityOperations db, final ObjectMapper mapper, final JournalSettings settings) {
     return new SqlJournal(db, mapper, settings);
   }
 }

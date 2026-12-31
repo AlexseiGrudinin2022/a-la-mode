@@ -7,7 +7,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.reactive.TransactionalOperator;
 import org.springframework.web.server.ResponseStatusException;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import ru.lookbook.config.Limits;
 import ru.lookbook.dto.Dto;
@@ -54,11 +53,18 @@ public class WardrobeService {
 
   public Mono<Dto.Page> list(final long owner, final boolean demo, final int page, final int size) {
     final var init = demo ? examples.seed(owner) : Mono.<Void>empty();
-    return init.then(
-        Mono.zip(
-            garments.list(owner, demo, size, (long) page * size).map(this::item).collectList(),
-            garments.count(owner, demo),
-            Dto.Page::new));
+    return init.thenMany(garments.list(owner, demo, size, page))
+        .map(this::item)
+        .collectList()
+        .flatMap(
+            items -> {
+              // Полный гардероб и неполная первая страница уже содержат точное число вещей.
+              if (size == 0 || page == 0 && items.size() < size) {
+                return Mono.just(new Dto.Page(items, items.size()));
+              }
+              return garments.countByOwnerAndDemo(owner, demo)
+                  .map(total -> new Dto.Page(items, total));
+            });
   }
 
   public Mono<List<Dto.Item>> selected(final long owner, final List<Long> ids) {
@@ -70,7 +76,7 @@ public class WardrobeService {
   }
 
   private Mono<Dto.Item> first(final List<Dto.Item> result) {
-    return Flux.fromIterable(result).next().switchIfEmpty(missing());
+    return result.isEmpty() ? missing() : Mono.just(result.getFirst());
   }
 
   private <T> Mono<T> missing() {
@@ -108,7 +114,7 @@ public class WardrobeService {
                       Mono.defer(
                           () ->
                               edit.draft() == null
-                                  ? garments.save(
+                                  ? garments.store(
                                       importer.garment(owner, edit, old, old.demo()), null)
                                   : importer.submit(owner, edits, old, false).map(List::getFirst)))
                   .switchIfEmpty(missing())

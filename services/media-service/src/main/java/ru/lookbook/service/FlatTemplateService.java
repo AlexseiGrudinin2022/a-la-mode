@@ -85,9 +85,9 @@ class FlatTemplateService {
   RecipeIndex match(final Shape shape, final List<RecipeIndex> templates) {
     RecipeIndex selected = null;
     for (final var entry : templates) {
-      final var known = BitSet.valueOf(Base64.getDecoder().decode(entry.getSilhouette()));
+      final var known = BitSet.valueOf(Base64.getDecoder().decode(entry.silhouette()));
       if (agrees(known, shape.signature)) {
-        if (selected != null && selected.getKind() != entry.getKind()) {
+        if (selected != null && selected.kind() != entry.kind()) {
           return null;
         }
         selected = entry;

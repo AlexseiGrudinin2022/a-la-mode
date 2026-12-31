@@ -23,6 +23,7 @@
 
   <dependencyManagement>
     <dependencies>
+      <dependency><groupId>org.jsoup</groupId><artifactId>jsoup</artifactId><version>1.24.1</version></dependency>
       <!-- Версии транзитивных зависимостей MinIO и R2DBC применяются во всех приложениях. -->
       <dependency><groupId>org.bouncycastle</groupId><artifactId>bcprov-jdk18on</artifactId><version>1.87</version></dependency>
       <dependency><groupId>com.google.guava</groupId><artifactId>guava</artifactId><version>33.8.0-jre</version></dependency>
@@ -60,9 +61,28 @@
     <pluginManagement>
       <plugins>
         <plugin>
+          <groupId>org.springframework.boot</groupId>
+          <artifactId>spring-boot-maven-plugin</artifactId>
+          <configuration>
+            <excludes>
+              <exclude>
+                <groupId>org.projectlombok</groupId>
+                <artifactId>lombok</artifactId>
+              </exclude>
+            </excludes>
+          </configuration>
+        </plugin>
+        <plugin>
           <groupId>org.openapitools</groupId>
           <artifactId>openapi-generator-maven-plugin</artifactId>
           <version>7.29.0</version>
+          <executions>
+            <execution>
+              <id>generate-contract</id>
+              <phase>generate-sources</phase>
+              <goals><goal>generate</goal></goals>
+            </execution>
+          </executions>
           <configuration>
             <inputSpec>${project.basedir}/src/main/resources/openapi.json</inputSpec>
             <generatorName>spring</generatorName>

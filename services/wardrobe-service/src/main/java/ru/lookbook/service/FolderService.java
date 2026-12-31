@@ -2,6 +2,8 @@ package ru.lookbook.service;
 
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.reactive.TransactionalOperator;
@@ -61,6 +63,10 @@ public class FolderService {
         HttpStatus.CONFLICT, "Категории изменились. Обновите страницу.");
   }
 
+  private Mono<Void> clearRemoved(final long owner, final List<String> removed) {
+    return removed.isEmpty() ? Mono.empty() : garments.reset(owner, removed.toArray(String[]::new));
+  }
+
   public Mono<Folders> change(final long owner, final Folders edit) {
     return settings(owner)
         .flatMap(
@@ -84,15 +90,14 @@ public class FolderService {
                                   .filter(id -> next.stream().noneMatch(c -> id.equals(c.id())))
                                   .toList();
 
+                          final var contents = edit.inherited() ? null : json.write(next);
                           return folders
-                              .change(
-                                  owner, state.revision(), edit.inherited() ? "" : json.write(next))
-                              .switchIfEmpty(Mono.error(conflict()))
+                              .save(new FolderState(owner, state.revision(), contents))
+                              .onErrorMap(OptimisticLockingFailureException.class, error -> conflict())
+                              .onErrorMap(DuplicateKeyException.class, error -> conflict())
                               .flatMap(
                                   updated ->
-                                      garments
-                                          .reset(owner, removed)
-                                          .thenReturn(read(rules, updated)));
+                                      clearRemoved(owner, removed).thenReturn(read(rules, updated)));
                         })
                     .as(tx::transactional));
   }

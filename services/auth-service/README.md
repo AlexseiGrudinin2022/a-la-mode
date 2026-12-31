@@ -6,6 +6,7 @@
 
 - [CredentialsService](src/main/java/ru/lookbook/service/CredentialsService.java) нормализует логин, ограничивает длину пароля в байтах и сравнивает хеши BCrypt.
 - [UserManagementService](src/main/java/ru/lookbook/service/UserManagementService.java) проверяет разрешение регистрации в outfit-service. Запрещает изменять свою роль и роль основного администратора.
+- [AccountRepository](src/main/java/ru/lookbook/repository/AccountRepository.java) использует Spring Data R2DBC. Для проверки сеанса и списка пользователей выбирает идентификатор, логин и роль. При смене роли логин и хеш пароля сохраняются.
 - [AuthenticationController](src/main/java/ru/lookbook/controller/AuthenticationController.java) обрабатывает внутренние обращения шлюза и проверку списка участников события.
 
 ## Данные

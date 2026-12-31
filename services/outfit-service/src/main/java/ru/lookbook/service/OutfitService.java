@@ -1,6 +1,7 @@
 package ru.lookbook.service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -54,78 +55,90 @@ public class OutfitService implements ru.platform.EventHandler {
   }
 
   public Mono<Dto.Look> save(final long owner, final Dto.Save request) {
-    return wardrobe
-        .all(owner, request.demo())
+    return Mono.zip(wardrobe.all(owner, request.demo()), settings.current())
         .flatMap(
-            all ->
-                settings
-                    .current()
-                    .flatMap(
-                        rules -> {
-                          final var event =
-                              occasions.requireEvent(rules, request.occasion(), owner);
+            input -> {
+              final var all = input.getT1();
+              final var rules = input.getT2();
+              final var event =
+                  occasions.requireEvent(rules, request.occasion(), owner);
 
-                          final var items = resolve(request.items(), all);
-                          final var groups =
-                              items.stream().map(i -> i.kind().group).collect(Collectors.toSet());
-                          if (groups.size() != items.size()
-                              || groups.contains(Group.DRESS)
-                                  && (groups.contains(Group.UPPER)
-                                      || groups.contains(Group.LOWER))) {
-                            throw new ResponseStatusException(
-                                HttpStatus.BAD_REQUEST, "Проверьте сочетание вещей.");
-                          }
-                          if (items.stream().anyMatch(i -> !OccasionService.accepts(event, i))
-                              || !OccasionService.missing(event, items).isEmpty()) {
-                            throw new ResponseStatusException(
-                                HttpStatus.CONFLICT,
-                                "Состав не соответствует событию. Соберите образ заново.");
-                          }
+              final var items = new Inventory(all).require(request.items());
+              final var groups =
+                  items.stream().map(i -> i.kind().group).collect(Collectors.toSet());
+              if (groups.size() != items.size()
+                  || groups.contains(Group.DRESS)
+                      && (groups.contains(Group.UPPER)
+                          || groups.contains(Group.LOWER))) {
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Проверьте сочетание вещей.");
+              }
+              if (items.stream().anyMatch(i -> !OccasionService.accepts(event, i))
+                  || !OccasionService.missing(event, items).isEmpty()) {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Состав не соответствует событию. Соберите образ заново.");
+              }
 
-                          final var weather =
-                              conditions(event, request.season(), request.temperature(), rules);
-                          final var entry =
-                              new Look(
-                                  null,
-                                  owner,
-                                  request.demo(),
-                                  request.occasion(),
-                                  weather.season(),
-                                  weather.temperature(),
-                                  request.items());
-                          return looks
-                              .save(entry)
-                              .switchIfEmpty(
-                                  Mono.error(new ResponseStatusException(HttpStatus.CONFLICT)))
-                              .map(id -> advice.describe(rules, id, event, items, all, weather));
-                        }));
+              final var weather =
+                  conditions(event, request.season(), request.temperature(), rules);
+              final var entry =
+                  new Look(
+                      null,
+                      owner,
+                      request.demo(),
+                      request.occasion(),
+                      weather.season(),
+                      weather.temperature(),
+                      request.items());
+              return looks
+                  .store(entry)
+                  .switchIfEmpty(
+                      Mono.error(new ResponseStatusException(HttpStatus.CONFLICT)))
+                  .map(id -> advice.describe(rules, id, event, items, all, weather));
+            });
   }
 
-  /** Восстанавливает выбранные вещи владельца по идентификаторам. */
-  private List<Item> resolve(final List<Long> ids, final List<Item> all) {
-    final var byId = all.stream().collect(Collectors.toMap(Item::id, item -> item));
-    if (!byId.keySet().containsAll(ids)) {
-      throw new ResponseStatusException(
-          HttpStatus.CONFLICT, "Состав гардероба изменился. Обновите страницу.");
+  /** Один индекс на запрос. Порядок вещей определяет сохранённый комплект. */
+  private record Inventory(List<Item> all, Map<Long, Item> byId) {
+    Inventory(final List<Item> all) {
+      this(all, all.stream().collect(Collectors.toMap(Item::id, item -> item)));
     }
-    return ids.stream().map(byId::get).toList();
+
+    boolean contains(final List<Long> ids) {
+      return byId.keySet().containsAll(ids);
+    }
+
+    List<Item> select(final List<Long> ids) {
+      return ids.stream().map(byId::get).toList();
+    }
+
+    List<Item> require(final List<Long> ids) {
+      if (!contains(ids)) {
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT, "Состав гардероба изменился. Обновите страницу.");
+      }
+      return select(ids);
+    }
   }
 
   public Flux<Dto.Look> saved(final long owner, final boolean demo) {
-    return Mono.zip(settings.current(), wardrobe.all(owner, demo))
+    return settings.current()
         .flatMapMany(
-            data -> {
-              final var ids = data.getT2().stream().map(Item::id).collect(Collectors.toSet());
-              return looks
-                  .list(owner, demo)
-                  .filter(look -> ids.containsAll(look.getItems()))
-                  .map(look -> savedLook(data.getT1(), data.getT2(), look));
+            rules -> {
+              // Запрашиваем гардероб только при первом образе. Кеш живёт в пределах подписки.
+              final var inventory = Mono.defer(() -> wardrobe.all(owner, demo)).map(Inventory::new).cache();
+              return looks.findByOwnerAndDemoOrderByIdDesc(owner, demo)
+                  .concatMap(
+                      look -> inventory
+                          .filter(index -> index.contains(look.getItems()))
+                          .map(index -> savedLook(rules, index, look)));
             });
   }
 
   /** Оставляет владельцу вещи и коллаж при удалении события или отзыве доступа. */
-  private Dto.Look savedLook(final Dto.Settings rules, final List<Item> all, final Look look) {
-    final var items = resolve(look.getItems(), all);
+  private Dto.Look savedLook(final Dto.Settings rules, final Inventory inventory, final Look look) {
+    final var items = inventory.select(look.getItems());
     final var event = occasions.find(rules, look.getOccasion(), look.getOwner());
     if (event.isEmpty()) {
       return new Dto.Look(
@@ -142,11 +155,11 @@ public class OutfitService implements ru.platform.EventHandler {
         look.getSeason() == null
             ? new Conditions(null, null, Air.MILD)
             : conditions(event.get(), look.getSeason(), look.getTemperature(), rules);
-    return advice.describe(rules, look.getId(), event.get(), items, all, weather);
+    return advice.describe(rules, look.getId(), event.get(), items, inventory.all(), weather);
   }
 
   public Mono<Void> delete(final long owner, final long id) {
-    return looks.delete(owner, id);
+    return looks.deleteByOwnerAndId(owner, id);
   }
 
   @Override

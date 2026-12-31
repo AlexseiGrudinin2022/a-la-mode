@@ -1,4 +1,11 @@
 package ru.lookbook.entity;
 
-/** Ревизия личных категорий. Пустое содержимое означает наследование. */
-public record FolderState(long revision, String categories) {}
+import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Version;
+import org.springframework.data.relational.core.mapping.Column;
+import org.springframework.data.relational.core.mapping.Table;
+
+/** Ревизия личных категорий. Нулевая версия означает первое сохранение. */
+@Table("folders")
+public record FolderState(
+    @Id @Column("owner_id") long owner, @Version long revision, String categories) {}

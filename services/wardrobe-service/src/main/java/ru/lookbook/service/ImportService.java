@@ -47,7 +47,7 @@ class ImportService {
     final var id = existing == null ? null : existing.id();
     final var key =
         demo
-            ? "demo"
+            ? DemoService.REQUEST_KEY
             : id
                 + "-"
                 + edits.stream()
@@ -81,6 +81,7 @@ class ImportService {
         owner,
         demo,
         old == null ? UUID.randomUUID() : old.photoId(),
+        old == null ? null : old.operation(),
         edit.name().strip(),
         edit.kind(),
         edit.color(),
@@ -108,7 +109,7 @@ class ImportService {
             ResponseStatusException.class,
             e ->
                 e.getStatusCode().is4xxClientError()
-                    ? operations.abort(op.id()).then(Mono.error(e))
+                    ? operations.deleteByIdAndChangesIsNotNull(op.id()).then(Mono.error(e))
                     : Mono.error(e))
         .flatMap(
             receipt ->
@@ -118,7 +119,7 @@ class ImportService {
                         first ->
                             first
                                 ? Flux.fromIterable(changes)
-                                    .concatMap(c -> garments.save(c.garment, op.id()))
+                                    .concatMap(c -> garments.store(c.garment, op.id()))
                                 : garments.result(op))
                     .collectList()
                     .as(tx::transactional));

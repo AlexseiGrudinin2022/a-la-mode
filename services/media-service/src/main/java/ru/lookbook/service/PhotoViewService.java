@@ -29,6 +29,9 @@ public class PhotoViewService {
   }
 
   private Mono<Dto.Image> render(final Dto.Image image, final Presentation view) {
+    if (view == null || view == Presentation.PHOTO) {
+      return Mono.just(image);
+    }
     return Mono.fromCallable(() -> catalog.render(image, view))
         .subscribeOn(Schedulers.boundedElastic());
   }

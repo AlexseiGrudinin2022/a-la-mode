@@ -1,4 +1,4 @@
-"""Screenshots and end-to-end checks with Edge. Use a disposable Compose profile for --write."""
+"""Проверка интерфейса в Chromium или Edge. Для --write нужен отдельный стенд Compose."""
 import sys
 from functional import BASE, DEMO
 import os
@@ -94,6 +94,13 @@ with sync_playwright() as pw:
         assert page.locator('dialog').evaluate('d=>d.scrollWidth<=d.clientWidth')
         page.set_viewport_size(dict(width=1440,height=1000))
     if write:
+        # Изменения в образах и покупках не должны перечитывать все списки.
+        reloads = []
+        def check_reload(request):
+            if request.method == 'GET' and request.url.split('?')[0] in (
+                    BASE + 'items', BASE + 'looks', BASE + 'purchases'):
+                reloads.append(request.url)
+        page.on('request', check_reload)
         click('В покупки')
         btn('В списке').wait_for()
         click('Сохранить образ')
@@ -161,6 +168,7 @@ with sync_playwright() as pw:
         page.unroute('**/api/purchases/matches?*',available)
         click('Убрать из покупок')
         page.get_by_text('Список пока пуст').wait_for()
+        assert not reloads, reloads
     assert not errors,errors
     browser.close()
     print('Browser checks passed',base)
