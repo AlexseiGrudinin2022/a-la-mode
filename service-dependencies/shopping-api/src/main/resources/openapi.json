@@ -1,0 +1,125 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "shopping",
+    "version": "2.0.0"
+  },
+  "paths": {
+    "/internal/v1/marketplace/search": {
+      "post": {
+        "tags": [
+          "Marketplace"
+        ],
+        "operationId": "searchMarketplace",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogQuery"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Карточки выбранного магазина или действующее ограничение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogPage"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Источник недоступен"
+          },
+          "400": {
+            "description": "Магазин отключён или запрос некорректен"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CatalogQuery": {
+        "type": "object",
+        "required": [
+          "query",
+          "store"
+        ],
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "store": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "CatalogItem": {
+        "type": "object",
+        "required": [
+          "name",
+          "url",
+          "price"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "price": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "rating": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CatalogPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogItem"
+            }
+          },
+          "pause": {
+            "$ref": "#/components/schemas/CatalogPause"
+          }
+        }
+      },
+      "CatalogPause": {
+        "type": "object",
+        "required": [
+          "verificationRequired",
+          "retryAt"
+        ],
+        "properties": {
+          "verificationRequired": {
+            "type": "boolean"
+          },
+          "retryAt": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      }
+    }
+  }
+}

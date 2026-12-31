@@ -4,7 +4,7 @@ import { WifiOff } from 'lucide-react'
 import { api, type Weather } from './api'
 import { useCatalog } from './common'
 
-type Status = 'ok' | 'internet' | 'server' | 'yandex'
+type Status = 'ok' | 'internet' | 'server' | 'weather'
 export const Network = createContext<{
   connection: Status
   remembered?: Weather
@@ -32,7 +32,7 @@ export function useConnection() {
       const id = ++sequence
       try {
         const data = await api<{ connected: boolean }>('connection')
-        if (active && id === sequence) set(data.connected ? 'ok' : 'yandex')
+        if (active && id === sequence) set(data.connected ? 'ok' : 'weather')
       } catch {
         if (active && id === sequence) lost()
       }
@@ -65,10 +65,10 @@ export function ConnectionNotice() {
       <span>
         {connection === 'server'
           ? 'Нет соединения с сервером. Изменения временно недоступны.'
-          : connection === 'yandex'
-            ? 'Нет соединения с Яндексом.'
+          : connection === 'weather'
+            ? 'Нет соединения с источниками погоды.'
             : 'Нет соединения с интернетом.'}{' '}
-        {normal.city} · в среднем {normal.average} °C
+        {normal && <>{normal.city} · в среднем {normal.average} °C</>}
       </span>
     </div>
   )

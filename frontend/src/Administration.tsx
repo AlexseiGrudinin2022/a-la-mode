@@ -49,7 +49,7 @@ const parts = {
   categories: ['Категории по умолчанию', 'Начальный набор папок', Shapes],
   weather: ['Погода и сезоны', 'Местоположение и границы температур', CloudSun],
   events: ['События', 'Конструктор образов и доступ', CalendarDays],
-  offers: ['Товары Ozon', 'Карточки и число рекомендаций', ShoppingBag],
+  offers: ['Товары магазинов', 'Запросы, бюджет и рейтинг', ShoppingBag],
   system: ['Система', 'Регистрация и версия приложения', Settings2],
 } as const
 const air = { COLD: 'Холодно', COOL: 'Прохладно', MILD: 'Умеренно', WARM: 'Тепло', HOT: 'Жарко' }
@@ -67,8 +67,9 @@ function WeatherForm({
   return (
     <>
       <p className="adminHint">
-        Яндекс Погода · {configured ? 'ключ API задан' : 'открытая страница, Jsoup'}. При недоступности
-        прогноза используем среднюю температуру для местности на текущую дату.
+        Яндекс Погода · {configured ? 'сначала API, затем страница' : 'открытая страница'}.
+        Если Яндекс недоступен, проверяем Open-Meteo, когда он включён. Если данных нет, показываем
+        среднюю температуру для этой местности и даты.
       </p>
       <div className="viewSwitch adminSwitch">
         <button
@@ -336,7 +337,7 @@ export default function Administration({ me, close, changed }: Props) {
               />
             </label>
             <label>
-              Позиция в каталоге
+              Что искать
               <select value={offer} onChange={(e) => choose(Number(e.target.value))}>
                 {draft.offers.map((o, i) => (
                   <option key={o.id} value={i}>
@@ -347,7 +348,7 @@ export default function Administration({ me, close, changed }: Props) {
               </select>
             </label>
             <label>
-              Название товара
+              Название вещи
               <input
                 required
                 maxLength={LIMITS.offer}
@@ -356,14 +357,25 @@ export default function Administration({ me, close, changed }: Props) {
               />
             </label>
             <label>
-              Ссылка на Ozon
+              Дополнительные слова для поиска
               <input
-                required
-                type="url"
-                maxLength={LIMITS.productUrl}
-                value={selected.url}
-                onChange={(e) => updateOffer({ url: e.target.value })}
+                maxLength={LIMITS.offer}
+                value={selected.keywords}
+                placeholder="Например, бежевый шерстяной"
+                onChange={(e) => updateOffer({ keywords: e.target.value })}
               />
+            </label>
+            <label>
+              Цена до, ₽
+              <input type="number" min={1} max={10000000} placeholder="Без ограничения"
+                value={selected.budget ?? ''}
+                onChange={(e) => updateOffer({ budget: e.target.value ? Number(e.target.value) : null })} />
+            </label>
+            <label>
+              Рейтинг от
+              <input type="number" min={0} max={5} step={0.1} placeholder="Любой"
+                value={selected.minRating ?? ''}
+                onChange={(e) => updateOffer({ minRating: e.target.value ? Number(e.target.value) : null })} />
             </label>
             <label className="checkLine">
               <input
@@ -371,9 +383,9 @@ export default function Administration({ me, close, changed }: Props) {
                 checked={selected.enabled}
                 onChange={(e) => updateOffer({ enabled: e.target.checked })}
               />
-              Рекомендовать этот товар
+              Показывать в рекомендациях
             </label>
-            <p>Изменения карточки будут видны и в ранее сохранённых списках покупок.</p>
+            <p>Укажите свойства вещи без ссылки. При следующем поиске новые условия применятся и к спискам покупок. Цена и рейтинг ограничивают только карточки внутри À la Mode.</p>
           </>
         )}
         {section === 'system' && (

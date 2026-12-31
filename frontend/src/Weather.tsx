@@ -4,7 +4,7 @@ import { Snowflake, Sun, Leaf, Flower2, MapPin, CloudSun, RefreshCw, LocateFixed
 import { api, message, type Weather, type Look, type Season } from './api'
 import { Network } from './Network'
 import { useCatalog } from './common'
-import { followWeather, locate } from './weatherRefresh'
+import { followWeather, forCity, locate } from './weatherRefresh'
 
 export const seasons = {
   WINTER: { name: 'Зима', Icon: Snowflake },
@@ -60,14 +60,16 @@ export function useWeather({ city, rememberCity, skip }: ForecastProps & { skip:
 
   useEffect(() => {
     if (skip || !target) return
-    let fallback = remembered ?? cfg.normal
+    let previous = remembered
     return followWeather(async (active) => {
       setLoading(true)
       setError('')
+      let requestedCity = target.city || cfg.city
       try {
         const coords = target.city ? undefined : await locate()
         if (!active()) return
-        const place = coords ?? { city: target.city || cfg.city }
+        if (coords) requestedCity = ''
+        const place = coords ?? { city: requestedCity }
         if (!target.city && !coords) {
           setError('Место не определено. Чтобы сменить город, нажмите «По городу».')
         }
@@ -81,15 +83,23 @@ export function useWeather({ city, rememberCity, skip }: ForecastProps & { skip:
         setSeason(data.season)
         setInvalid(false)
         setWeather(data)
-        fallback = data
+        previous = data
         setRemembered(data)
         rememberCity(target.city)
         return data.refreshInSeconds
       } catch (e) {
         if (!active()) return
+        setInvalid(false)
+        const fallback = forCity(requestedCity, previous, cfg.normal)
+        if (!fallback) {
+          setWeather(undefined)
+          setTemperature('')
+          setSeason(cfg.season)
+          setError(message(e) + ' Выберите сезон или введите температуру вручную.')
+          return
+        }
         setTemperature(String(fallback.average))
         setSeason(fallback.season)
-        setInvalid(false)
         setWeather({ ...fallback, source: 'NORMAL', temperature: fallback.average, time: '' })
         setError(message(e))
         return fallback.refreshInSeconds
@@ -223,6 +233,10 @@ export function useWeather({ city, rememberCity, skip }: ForecastProps & { skip:
             {weather.source === 'NORMAL' ? (
               <a href={WEATHER_LINKS.normals} target="_blank" rel="noopener noreferrer">
                 Оценка по WorldClim
+              </a>
+            ) : weather.source === 'OPEN_METEO' ? (
+              <a href={WEATHER_LINKS.openMeteo} target="_blank" rel="noopener noreferrer">
+                Погода от Open-Meteo
               </a>
             ) : (
               <a href={WEATHER_LINKS.yandex} target="_blank" rel="noopener noreferrer">

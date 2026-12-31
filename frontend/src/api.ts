@@ -4,7 +4,7 @@ export type Option = { id: string; label: string; group: string }
 export type Category = { id: string; name: string; icon: string; kinds: string[] }
 export type Config = {
   categories: Category[]
-  normal: Weather
+  normal: Weather | null
   inherited: boolean
   folderVersion: string
   revision: number
@@ -31,7 +31,17 @@ export type Edit = {
 export type Item = Edit & { id: number; demo: boolean; photoId: string }
 export type Projection = { x: number; y: number; width: number; height: number }
 export type Preview = { projection?: Projection; draft: string; image: string; kind: string; color: string }
-export type Product = { id: string; name: string; url: string; search: string; reason: string }
+export type Product = { id: string; name: string; search: string; reason: string; details: string; style: string | null; air: string | null }
+export type Matches = {
+  marketplace: string
+  stores: string[]
+  pause?: { verificationRequired: boolean; retryAt: number } | null
+  search: string
+  query: string
+  neural: boolean
+  checkedAt: string | null
+  choices: { name: string; url: string; price: number; rating: number | null }[]
+}
 export type Season = 'WINTER' | 'SPRING' | 'SUMMER' | 'AUTUMN'
 export type Weather = {
   refreshInSeconds: number
@@ -54,14 +64,14 @@ export type Look = {
   missing: string[]
 }
 export type Purchase = { id: number; product: Product; bought: boolean }
-export type Wardrobe = { items: Item[]; looks: Look[]; purchases: Purchase[] }
+export type Wardrobe = { demo: boolean; items: Item[]; looks: Look[]; purchases: Purchase[] }
 
 export const photo = (item: Item, view = item.presentation) =>
   API_BASE + 'photos/' + item.photoId + (view && view !== 'PHOTO' ? '?view=' + view : '')
 export const label = (options: Option[], id: string) => options.find((o) => o.id === id)?.label ?? ''
 export const message = (e: unknown) => (e instanceof Error ? e.message : 'Повторите попытку.')
 
-export type Account = { id: number; login: string; role: 'ADMIN' | 'VISITOR' }
+export type Account = { id: number; login: string; primary: boolean; role: 'ADMIN' | 'VISITOR' }
 let csrf = ''
 export async function session() {
   const result = await api<{ account: Account | null; csrf: string; registration: boolean }>('auth/session')
@@ -98,18 +108,27 @@ export async function api<T>(url: string, method = 'GET', data?: unknown): Promi
   return response.status === 204 ? (undefined as T) : response.json()
 }
 
+/** Сервер возвращает актуальную покупку. Новые товары отображаются первыми. */
+export function updatePurchase(rows: Purchase[], purchase: Purchase) {
+  const index = rows.findIndex((row) => row.product.id === purchase.product.id)
+  if (index < 0) return [purchase, ...rows]
+  const next = rows.slice()
+  next[index] = purchase
+  return next
+}
+
 // PUT создаёт покупку, если её ещё нет. DELETE должен дождаться предыдущей отметки.
 export function createPurchaseWriter() {
   let pending = Promise.resolve()
-  function enqueue(request: () => Promise<void>) {
+  function enqueue<T>(request: () => Promise<T>) {
     const result = pending.then(request)
     // Ошибку получает вызывающий код. Следующее действие остаётся доступным.
-    pending = result.catch(() => undefined)
+    pending = result.then(() => undefined, () => undefined)
     return result
   }
   return {
-    save: (product: Product['id'], demo: boolean, bought: boolean) =>
-      enqueue(() => api<void>('purchases', 'PUT', { product, demo, bought })),
+    save: (product: Product['id'], demo: boolean, bought: boolean, style?: string | null, air?: string | null) =>
+      enqueue(() => api<Purchase>('purchases', 'PUT', { product, demo, bought, style, air })),
     remove: (id: number) => enqueue(() => api<void>('purchases/' + id, 'DELETE')),
   }
 }
@@ -128,5 +147,5 @@ export async function load(demo: boolean): Promise<Wardrobe> {
     api<Look[]>('looks?demo=' + demo),
     api<Purchase[]>('purchases?demo=' + demo),
   ])
-  return { items: all, looks, purchases }
+  return { demo, items: all, looks, purchases }
 }

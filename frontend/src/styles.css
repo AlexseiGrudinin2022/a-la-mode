@@ -660,6 +660,22 @@ video {
   border-bottom: none;
   padding-bottom: 0;
 }
+.offerDetails, .offerNote {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #645e62;
+}
+.offerDetails {
+  margin: 4px 0;
+}
+.offerNote {
+  margin-top: 12px;
+}
+.suggestions .product:has(+ .offerNote) {
+  border: none;
+  padding-bottom: 4px;
+}
 .productInfo p {
   font-size: 14px;
   margin-top: 3px;
@@ -2075,4 +2091,57 @@ input[type='checkbox'] {
     font-size: 29px;
     gap: 8px;
   }
+}
+
+.productInfo { min-width: 0; overflow-wrap: anywhere; }
+.marketChoices { display: grid; gap: 6px; margin: 10px 0; }
+.marketChoices a {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 14px;
+}
+.marketChoices a:hover, .marketChoices a:focus-visible { background: #fff3f8; border-color: #e783ae; }
+.marketChoices a:first-child { background: #fff3f8; }
+.marketChoices b { display: flex; align-items: center; gap: 10px; }
+.marketChoices svg { margin-left: auto; }
+.marketChoices small { color: #645e62; }
+@media (max-width: 560px) {
+  .suggestions .productInfo { flex-basis: 100%; }
+}
+
+.storePicker { display: flex; flex-wrap: wrap; gap: 5px; margin: 12px 0 6px; }
+.storePicker button {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 8px 11px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.storePicker button[aria-pressed=true] { background: var(--ink); color: white; border-color: var(--ink); }
+.catalogNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #fff3f8;
+  font-size: 14px;
+}
+.catalogNotice > svg { flex: none; color: #a62358; margin: 1px 0 0; }
+.catalogNotice p { margin: 4px 0 7px; line-height: 1.45; }
+.catalogNotice small { display: block; font-size: 12px; }
+.catalogNotice button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  padding: 6px 0;
+  color: #93234f;
+  font-weight: 700;
 }

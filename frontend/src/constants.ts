@@ -16,7 +16,6 @@ export const LIMITS = {
   temperatureMax: 60,
   recommendations: 6,
   offer: 90,
-  productUrl: 600,
   item: 80,
   batch: 24,
   variants: 10_000,
@@ -42,4 +41,5 @@ export const INTERVAL_MS = {
 export const WEATHER_LINKS = {
   normals: 'https://www.worldclim.org/data/worldclim21.html',
   yandex: 'https://yandex.ru/pogoda/',
+  openMeteo: 'https://open-meteo.com/',
 } as const

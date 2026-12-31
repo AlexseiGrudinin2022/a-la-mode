@@ -203,7 +203,7 @@ export function Users({ me, close, back }: { back: () => void; me: Account; clos
               {user.login}
               {user.id === me.id ? ' (вы)' : ''}
             </strong>
-            {user.id === 1 || user.id === me.id ? (
+            {user.primary || user.id === me.id ? (
               <span>{roleName(user.role)}</span>
             ) : (
               <select

@@ -13,6 +13,7 @@ jobs:
   changes:
     runs-on: ubuntu-24.04
     outputs:
+      services: ${{ steps.paths.outputs.services }}
       backend: ${{ steps.paths.outputs.backend }}
       frontend: ${{ steps.paths.outputs.frontend }}
       android: ${{ steps.paths.outputs.android }}
@@ -22,6 +23,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - run: python3 .github/test_changes.py
       - id: paths
         run: python3 .github/changes.py
 
@@ -36,10 +38,34 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
-      - run: docker build --provenance=false --sbom=false --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --target registry -t local:backend backend
-      - if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master')
-        run: bash .github/publish-image.sh backend
+      - name: Install and verify shared Maven modules
+        run: docker build --target shared --progress=plain --provenance=false --sbom=false .
+      - name: Verify services against installed modules and build images
         env:
+          SERVICES: ${{ needs.changes.outputs.services }}
+        run: |
+          set -euo pipefail
+          mapfile -t targets < <(jq -r '.[]' <<< "$SERVICES")
+          modules=$(printf 'services/%s,' "${targets[@]}")
+          for service in "${targets[@]}"; do
+            case "$service" in
+              ai-service) stage=ai-registry ;;
+              weather-service) stage=weather-registry ;;
+              *) stage=runtime ;;
+            esac
+            docker build --provenance=false --sbom=false --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --build-arg "SERVICE=$service" --build-arg "SERVICE_MODULES=${modules%,}" \
+              --target "$stage" -t "local:$service" .
+          done
+      - if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master')
+        name: Publish changed services
+        run: |
+          set -euo pipefail
+          for service in $(jq -r '.[]' <<< "$SERVICES"); do
+            bash .github/publish-image.sh "$service"
+          done
+        env:
+          SERVICES: ${{ needs.changes.outputs.services }}
           GH_TOKEN: ${{ github.token }}
 
   frontend:

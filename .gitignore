@@ -14,7 +14,7 @@
 .npmrc
 
 # Local data, archives and generated WorldClim grid
-/backend/src/main/resources/climate/monthly.bin.gz
+monthly.bin.gz
 *.dump
 *.backup
 *.bak
@@ -55,3 +55,7 @@ Thumbs.db
 *.keystore
 *.exe
 *.user
+
+# Downloaded and verified on Docker build
+/services/ai-service/models/rubert.onnx
+/services/ai-service/models/rubert-vocab.txt
