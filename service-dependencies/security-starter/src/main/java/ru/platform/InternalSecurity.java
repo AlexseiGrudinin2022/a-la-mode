@@ -18,10 +18,7 @@ import reactor.core.publisher.Flux;
 @org.springframework.boot.autoconfigure.AutoConfigureOrder(
     org.springframework.core.Ordered.HIGHEST_PRECEDENCE)
 @org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity
-@AutoConfiguration(
-    before =
-        org.springframework.boot.autoconfigure.security.reactive.ReactiveSecurityAutoConfiguration
-            .class)
+@AutoConfiguration
 @ConditionalOnClass(ServerHttpSecurity.class)
 @ConditionalOnProperty(name = "platform.security.enabled", matchIfMissing = true)
 public class InternalSecurity {

@@ -1,11 +1,13 @@
 package ru.lookbook.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -32,7 +34,7 @@ class ProductMarkup {
     for (final var tag : doc.select("script[type^=application/ld+json]")) {
       try {
         collect(json.readTree(tag.data()), page, items, links);
-      } catch (final JsonProcessingException invalid) {
+      } catch (final JacksonException invalid) {
         // Один повреждённый блок не отменяет остальные предложения.
         continue;
       }
@@ -73,17 +75,17 @@ class ProductMarkup {
     } else if (node.isObject()) {
       final JsonNode type = node.path("@type");
       if (isProduct(type)) {
-        final String href = productUrl(node.path("url").asText(""), node.path("sku").asText(""), page);
+        final var reference = new ProductRef(node.path("url").asString(""), node.path("sku").asString(""), page);
         final var offers = node.path("offers");
         if (offers.isArray()) {
-          offers.forEach(offer -> readOffer(node, offer, href, items));
+          offers.forEach(offer -> readOffer(node, offer, reference, items));
         } else if (offers.hasNonNull("availability")) {
-          readOffer(node, offers, href, items);
+          readOffer(node, offers, reference, items);
         } else {
-          remember(links, href);
+          remember(links, reference.resolve("", ""));
         }
-      } else if ("ListItem".equals(type.asText())) {
-        remember(links, node.path("url").asText(node.path("item").asText("")));
+      } else if ("ListItem".equals(type.asString())) {
+        remember(links, OzonProductLink.parse(node.path("url").asString(node.path("item").asString(""))));
       }
       for (final String key : NESTED) {
         if (node.has(key)) {
@@ -97,24 +99,25 @@ class ProductMarkup {
   private static boolean isProduct(final JsonNode type) {
     if (type.isArray()) {
       for (final var name : type) {
-        if (PRODUCT.contains(name.asText())) {
+        if (PRODUCT.contains(name.asString())) {
           return true;
         }
       }
       return false;
     }
-    return PRODUCT.contains(type.asText());
+    return PRODUCT.contains(type.asString());
   }
 
   private void readOffer(
-      final JsonNode product, final JsonNode offer, final String href, final List<Listing> items) {
-    if (ListingValidator.RUB.equals(offer.path("priceCurrency").asText())
-        && STOCK.contains(offer.path("availability").asText())) {
-      decoder.listing(
-              product.path("name").asText(""),
-              offer.path("url").asText(href),
-              offer.path("price").asText(""),
-              product.path("aggregateRating").path("ratingValue").asText(""))
+      final JsonNode product, final JsonNode offer, final ProductRef reference, final List<Listing> items) {
+    if (ListingValidator.RUB.equals(offer.path("priceCurrency").asString())
+        && STOCK.contains(offer.path("availability").asString())) {
+      reference.resolve(offer.path("url").asString(""), offer.path("sku").asString(""))
+          .flatMap(link -> decoder.listing(
+              product.path("name").asString(""),
+              link.canonical(),
+              offer.path("price").asString(""),
+              product.path("aggregateRating").path("ratingValue").asString("")))
           .ifPresent(items::add);
     }
   }
@@ -127,23 +130,27 @@ class ProductMarkup {
     if (product.select("[itemscope][itemtype$=/Product]").size() > 1) {
       return;
     }
-    final String href = productUrl(field(product, "url"), field(product, "sku"), page);
+    final var reference = new ProductRef(field(product, "url"), field(product, "sku"), page);
     final var offers = product.select("[itemprop=offers]");
     if (offers.isEmpty()) {
-      remember(links, href);
+      remember(links, reference.resolve("", ""));
     }
     for (final var offer : offers) {
       if (ListingValidator.RUB.equals(field(offer, "priceCurrency")) && STOCK.contains(field(offer, "availability"))) {
-        final String url = field(offer, "url");
-        decoder.listing(field(product, "name"), url.isBlank() ? href : url,
-                field(offer, "price"), field(product, "ratingValue"))
+        reference.resolve(field(offer, "url"), field(offer, "sku"))
+            .flatMap(link -> decoder.listing(field(product, "name"), link.canonical(),
+                field(offer, "price"), field(product, "ratingValue")))
             .ifPresent(items::add);
       }
     }
   }
 
   private static String field(final Element scope, final String name) {
-    final var element = scope.selectFirst("[itemprop=" + name + "]");
+    final var owner = scope.closest("[itemprop=offers]");
+    final var element = scope.select("[itemprop=" + name + "]").stream()
+        .filter(node -> node.closest("[itemprop=offers]") == owner)
+        .findFirst()
+        .orElse(null);
     if (element == null) {
       return "";
     }
@@ -155,14 +162,21 @@ class ProductMarkup {
     return element.text();
   }
 
-  private static String productUrl(final String href, final String sku, final String page) {
-    if (!href.isBlank()) {
-      return href;
+  /** Ссылка страницы, товар и предложение могут иметь разные адреса, но только один артикул. */
+  private record ProductRef(String url, String sku, String page) {
+    Optional<OzonProductLink> resolve(final String offerUrl, final String offerSku) {
+      final var links = Stream.of(url, offerUrl, page)
+          .filter(value -> !value.isBlank())
+          .map(OzonProductLink::parse)
+          .toList();
+      final var first = links.isEmpty() ? OzonProductLink.query(sku.isBlank() ? offerSku : sku) : links.getFirst();
+      return first.filter(link -> (sku.isBlank() || link.sku().equals(sku))
+          && (offerSku.isBlank() || link.sku().equals(offerSku))
+          && links.stream().allMatch(other -> other.isPresent() && link.sku().equals(other.get().sku())));
     }
-    return sku.isBlank() ? page : OzonProductLink.query(sku).map(OzonProductLink::canonical).orElse("");
   }
 
-  private static void remember(final Map<String, OzonProductLink> links, final String href) {
-    OzonProductLink.parse(href).ifPresent(link -> links.putIfAbsent(link.sku(), link));
+  private static void remember(final Map<String, OzonProductLink> links, final Optional<OzonProductLink> product) {
+    product.ifPresent(link -> links.putIfAbsent(link.sku(), link));
   }
 }

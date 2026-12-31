@@ -1,6 +1,6 @@
 package ru.lookbook.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -14,16 +14,16 @@ class OzonDecoder {
   List<Listing> fromFeed(final JsonNode rows) {
     final var result = new ArrayList<Listing>();
     for (final var row : rows) {
-      if ("ok".equals(row.path("status").asText())
+      if ("ok".equals(row.path("status").asString())
           && row.path("isAvailable").booleanValue()
-          && ListingValidator.RUB.equals(row.path("currency").asText())
+          && ListingValidator.RUB.equals(row.path("currency").asString())
           && (!row.hasNonNull("unitsLeft")
-              || ListingValidator.POSITIVE_COUNT.matcher(row.path("unitsLeft").asText()).matches())) {
+              || ListingValidator.POSITIVE_COUNT.matcher(row.path("unitsLeft").asString()).matches())) {
         listing(
-                row.path("title").asText(""),
-                row.path("url").asText(""),
-                row.path("priceWithoutCard").asText(""),
-                row.path("rating").asText(""))
+                row.path("title").asString(""),
+                row.path("url").asString(""),
+                row.path("priceWithoutCard").asString(""),
+                row.path("rating").asString(""))
             .ifPresent(result::add);
       }
     }

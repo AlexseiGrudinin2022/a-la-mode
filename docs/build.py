@@ -150,10 +150,10 @@ end=points(501,166,418,[
  ('Сборка','Docker скачает зависимости, данные WorldClim и недостающие модели. Git LFS устанавливать не нужно. После запуска фото обрабатываются локально.')])
 assert end<512,end
 note(38,514,884,'Граница доступа','На этом ПК консоль MinIO открывается по адресу http://127.0.0.1:9001, API S3 работает на 127.0.0.1:9000. Войдите с MINIO_ROOT_USER и MINIO_ROOT_PASSWORD из .env. Не открывайте эти порты в интернет.',84)
-page('Проверка сборки','Из корня проекта соберите весь реактор или один модуль вместе с его зависимостями.')
-code(38,155,884,['docker build --target build .','docker build --target build --build-arg "MAVEN_ARGS=-pl services/ai-service -am clean verify" .','docker compose build nginx','python .github/test_changes.py'])
+page('Проверка сборки','Сначала Docker установит общие библиотеки, затем проверит с ними выбранные сервисы.')
+code(38,155,884,['docker build --target build .','docker build --target build --build-arg SERVICE_MODULES=services/ai-service .','docker compose build nginx','python .github/test_changes.py'])
 table(286,[
- ('Java 21','Корневой pom.xml собирает service-dependencies и девять приложений. Maven выполняет JUnit, Checkstyle и PMD в фазе verify.'),
+ ('Java 21','Spring Boot 4.1 и Jackson 3. Слой shared собирает общие модули. Слой build использует их в девяти приложениях. Maven запускает JUnit, Checkstyle и PMD.'),
  ('Внутренние контракты','Файлы openapi.json лежат в ресурсах модулей *-api. OpenAPI Generator создаёт интерфейсы и модели в target.'),
  ('React','Сборка nginx запускает Vitest и компиляцию TypeScript в Docker. Каталог node_modules остаётся в контейнере.'),
  ('Проверка функций','На отдельном пустом стенде с портом 18080 выполните python tests/functional.py --isolated. В окружении нужен APP_ADMIN_PASSWORD стенда.'),

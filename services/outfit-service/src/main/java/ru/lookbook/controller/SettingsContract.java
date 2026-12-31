@@ -12,7 +12,7 @@ import ru.lookbook.service.SettingsService;
 @RequiredArgsConstructor
 public class SettingsContract implements ru.contract.outfit.api.OutfitApi {
   private final SettingsService settings;
-  private final com.fasterxml.jackson.databind.ObjectMapper mapper;
+  private final tools.jackson.databind.ObjectMapper mapper;
 
   @Override
   public Mono<Settings> settings(final ServerWebExchange exchange) {

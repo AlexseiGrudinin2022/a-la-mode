@@ -1,6 +1,6 @@
 package ru.lookbook.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import reactor.core.publisher.Mono;
 import ru.lookbook.config.Limits;
 

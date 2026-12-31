@@ -23,7 +23,9 @@ record FeedCatalogProvider(
       final URI uri = URI.create(value);
       if ("https".equals(uri.getScheme()) && host.equalsIgnoreCase(uri.getRawAuthority())
           && path.matcher(uri.getRawPath()).matches()) {
-        return Optional.of("https://" + host + uri.getRawPath());
+        final String raw = uri.getRawPath();
+        final String canonical = raw.endsWith("/") ? raw.substring(0, raw.length() - 1) : raw;
+        return Optional.of("https://" + host + canonical);
       }
     } catch (final IllegalArgumentException invalid) {
       return Optional.empty();

@@ -1,6 +1,6 @@
 package ru.lookbook.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -28,7 +28,7 @@ class OpenMeteoService {
         .uri(uri)
         .retrieve()
         .bodyToMono(JsonNode.class)
-        .filter(body -> "°C".equals(body.at("/current_units/temperature_2m").asText()))
+        .filter(body -> "°C".equals(body.at("/current_units/temperature_2m").asString()))
         .flatMap(body -> Temperature.read(body.at("/current/temperature_2m")));
   }
 }

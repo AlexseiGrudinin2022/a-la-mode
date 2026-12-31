@@ -54,6 +54,18 @@ class MarketplaceServiceTest {
   }
 
   @Test
+  void mergesYandexLinksWithAndWithoutTrailingSlash(@TempDir final Path directory) throws IOException {
+    final var catalog = new FeedCatalogConfiguration(directory).yandexMarket(feed);
+    final var service = new MarketplaceService(new StoreDirectory("yandex-market"), List.of(catalog));
+    for (final var address : List.of(YANDEX, "https://market.yandex.ru/product--belyi-sviter/44")) {
+      final String xml = "<yml_catalog date=\"%s\"><shop><offers>".formatted(Instant.now())
+          + offer(address + "/?ad=1") + offer(address + "#size") + "</offers></shop></yml_catalog>";
+      Files.writeString(directory.resolve("yandex-market.yml"), xml);
+      verifyLink(service, "yandex-market", address);
+    }
+  }
+
+  @Test
   void rejectsUnconfiguredOrMissingStores(@TempDir final Path directory) {
     final var stores = new StoreDirectory("wildberries");
     assertThatThrownBy(() -> new StoreDirectory("ozon,typo")).isInstanceOf(IllegalArgumentException.class);

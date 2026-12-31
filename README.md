@@ -54,7 +54,7 @@
 
 **Версия 2.0 использует новую базу и новое хранилище.** При переходе с 1.x создаются пустые аккаунты и гардеробы. Старые каталоги остаются на диске. Автоматического переноса данных нет.
 
-Понадобятся Docker с Compose v2 и интернет для первой сборки. [Скачайте ZIP с GitHub](https://github.com/AlexseiGrudinin2022/a-la-mode/archive/refs/heads/develop.zip), распакуйте и откройте терминал в папке с `docker-compose.yml`. Также можно клонировать [репозиторий](https://github.com/AlexseiGrudinin2022/a-la-mode.git).
+Понадобятся Docker с BuildKit и Compose v2 и интернет для первой сборки. [Скачайте ZIP с GitHub](https://github.com/AlexseiGrudinin2022/a-la-mode/archive/refs/heads/develop.zip), распакуйте и откройте терминал в папке с `docker-compose.yml`. Также можно клонировать [репозиторий](https://github.com/AlexseiGrudinin2022/a-la-mode.git).
 
 Docker сам подготовит пять моделей распознавания фото и RuBERT со словарём (всего около 247 МБ) и проверит SHA-256. Устанавливать Git LFS, Java, Maven или Node.js для запуска через Docker не требуется.
 
@@ -87,7 +87,7 @@ docker compose ps
 
 ## Где хранятся данные
 
-По умолчанию в `db/lookbook/v2/` находятся каталоги `postgresql`, `minio` и `keys`. Для другой установки задайте имя проекта через `docker compose -p имя`. Пароли ролей и ключ связи между сервисами генерируются при создании базы. Для резервной копии остановите установку через `docker compose down`, скопируйте весь каталог `v2` вместе с закрытым файлом `.env` в безопасное место и выполните `docker compose up -d`.
+По умолчанию в `db/lookbook/v2/` находятся каталоги `postgresql`, `minio`, `keys`, `marketplace` и `ozon-feed`. Для другой установки задайте имя проекта через `docker compose -p имя`. Пароли ролей и ключ связи между сервисами генерируются при создании базы. Для резервной копии остановите установку через `docker compose down`, скопируйте весь каталог `v2` вместе с закрытым файлом `.env` в безопасное место и выполните `docker compose up -d`.
 
 ## Конструктор событий
 
@@ -116,9 +116,10 @@ docker compose ps
 
 ## Обновление и проверки
 
+- Для серверной части используются Java 21, Spring Boot 4.1, WebFlux, R2DBC и Jackson 3. При обновлении пересоберите все сервисы вместе.
 - После обновления репозитория выполните `docker compose up -d --build --wait`. Для запуска готовых образов и сборки клиентов см. [инструкции](clients/README.md).
 - [Карта кода и проверок](TODO.md) · [Модули Maven](pom.xml) · [CI/CD](.github/workflows/build.yml) · [Исходники PDF](docs/build.py).
-- `docker build --target build .` выполняет Maven clean verify. Команда `docker build --target build --build-arg "MAVEN_ARGS=clean install" .` дополнительно устанавливает артефакты в кэш Maven внутри Docker. Для отдельного модуля добавьте `--build-arg "MAVEN_ARGS=-pl services/ai-service -am clean verify"` перед точкой. Команда `docker compose build nginx` проверяет React.
+- `docker build --target shared .` выполняет `clean install` общих модулей в изолированном слое Docker. `docker build --target build .` проверяет все сервисы с установленными JAR через `clean verify`. Для одного сервиса используйте `docker build --target build --build-arg SERVICE_MODULES=services/ai-service .`. Этапы идут в том же порядке в GitHub Actions. `docker compose build nginx` проверяет React.
 - Диагностика конкретного сервиса доступна через `docker compose logs --tail 100 media-service`. Если обработка снимка временно недоступна, попробуйте повторить загрузку позже. Подходящий сценарий повторно выполняется без AI.
 - Неотправленные сообщения об удалении видны в `wardrobe.outbox`. После устранения причины сбоя администратор БД может повторить одно окончательно отклонённое сообщение через `UPDATE wardrobe.outbox SET dead=false, attempts=0, due=now() WHERE dead AND id='<UUID сообщения>'`. Повтор безопасен благодаря уникальному ключу на стороне получателя.
 

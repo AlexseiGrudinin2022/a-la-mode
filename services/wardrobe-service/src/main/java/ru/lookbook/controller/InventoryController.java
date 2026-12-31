@@ -17,7 +17,7 @@ import ru.platform.Identity;
 @RequiredArgsConstructor
 public class InventoryController implements ru.contract.wardrobe.api.WardrobeApi {
   private final WardrobeService service;
-  private final com.fasterxml.jackson.databind.ObjectMapper json;
+  private final tools.jackson.databind.ObjectMapper json;
 
   @Override
   public Mono<Page> wardrobe(final Boolean demo, final ServerWebExchange exchange) {

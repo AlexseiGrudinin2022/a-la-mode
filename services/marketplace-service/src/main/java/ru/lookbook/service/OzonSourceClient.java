@@ -1,6 +1,6 @@
 package ru.lookbook.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.CookieManager;
@@ -98,7 +98,10 @@ class OzonSourceClient {
       final URI next = origin.resolve(location);
       if (allowed.test(next) && !next.equals(origin)) {
         try {
-          session.put(origin, response.getHeaders());
+          final var cookies = response.getHeaders().get(HttpHeaders.SET_COOKIE);
+          if (cookies != null) {
+            session.put(origin, Map.of(HttpHeaders.SET_COOKIE, cookies));
+          }
         } catch (final IOException error) {
           return Mono.error(error);
         }

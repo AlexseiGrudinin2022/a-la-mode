@@ -1,8 +1,8 @@
 package ru.lookbook.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -30,8 +30,8 @@ public class ContractService {
               final var types = out.putObject("components").putObject("schemas");
               for (final var doc : docs) {
                 doc.path("paths")
-                    .fields()
-                    .forEachRemaining(
+                    .properties()
+                    .forEach(
                         e -> {
                           if (e.getKey().startsWith("/api/") && !e.getKey().contains("*")) {
                             paths.set(e.getKey(), e.getValue());
@@ -39,8 +39,8 @@ public class ContractService {
                         });
                 doc.path("components")
                     .path("schemas")
-                    .fields()
-                    .forEachRemaining(e -> types.set(e.getKey(), e.getValue()));
+                    .properties()
+                    .forEach(e -> types.set(e.getKey(), e.getValue()));
               }
               return out;
             });

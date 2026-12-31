@@ -41,7 +41,7 @@ class PublicSearchPause {
       final var status = web.getStatusCode();
       final var headers = web.getHeaders();
       if (status.equals(HttpStatus.FORBIDDEN) || status.equals(HttpStatus.TOO_MANY_REQUESTS)
-          || status.equals(HttpStatus.SERVICE_UNAVAILABLE) && headers.containsKey(HttpHeaders.RETRY_AFTER)) {
+          || status.equals(HttpStatus.SERVICE_UNAVAILABLE) && headers.containsHeader(HttpHeaders.RETRY_AFTER)) {
         final Instant retry = retryAfter(headers, now);
         final boolean verification = status.equals(HttpStatus.FORBIDDEN)
             && OzonPageParser.requiresVerification(web.getResponseBodyAsString(StandardCharsets.UTF_8));

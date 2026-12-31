@@ -53,7 +53,7 @@ export function ProductLink({ p, bought = false }: { p: Product; bought?: boolea
       {p.details && <span className="offerDetails">{p.details}</span>}
       {bought
         ? <SearchLink url={p.search} />
-        : <StoreSearch key={endpoint} endpoint={endpoint} fallback={p.search} />}
+        : <StoreSearch key={endpoint + '|' + p.search} endpoint={endpoint} fallback={p.search} />}
     </div>
   )
 }
@@ -65,7 +65,7 @@ function StoreSearch({ endpoint, fallback }: { endpoint: string; fallback: strin
   const [result, setResult] = useState<Matches | null>()
   const shop = selected || result?.marketplace || stores[0]
   const choices = result?.choices.filter((choice) => safeShopUrl(choice.url, result.search)) ?? []
-  const search = result?.search ?? (!selected || selected === stores[0] ? fallback : undefined)
+  const search = searchTarget(result, selected, stores[0], fallback)
 
   useEffect(() => {
     let active = true
@@ -73,13 +73,18 @@ function StoreSearch({ endpoint, fallback }: { endpoint: string; fallback: strin
     api<Matches>(endpoint + store).then(
       (data) => {
         if (!active) return
-        setStores(data.stores)
+        if (!data || !Array.isArray(data.choices) || !matchesStore(data, selected, fallback)) {
+          setResult(null)
+          return
+        }
+        // Резервный адрес относится к первому магазину из исходного справочника.
+        if (!selected) setStores(data.stores)
         setResult(data)
       },
       () => active && setResult(null),
     )
     return () => { active = false }
-  }, [endpoint, selected, attempt])
+  }, [endpoint, selected, attempt, fallback])
 
   function retry() {
     setResult(undefined)
@@ -103,7 +108,9 @@ function StoreSearch({ endpoint, fallback }: { endpoint: string; fallback: strin
         {result === undefined ? (
           <small>Ищем варианты{shop && ' · ' + shop}…</small>
         ) : result === null ? (
-          <button type="button" className="link" onClick={retry}>Не удалось загрузить варианты. Повторить</button>
+          <button type="button" className="link" onClick={retry}>
+            Не удалось загрузить варианты{shop && ' · ' + shop}. Повторить
+          </button>
         ) : result.pause ? (
           <CatalogNotice shop={shop} pause={result.pause} retry={retry} />
         ) : !choices.length ? (
@@ -129,9 +136,34 @@ function StoreSearch({ endpoint, fallback }: { endpoint: string; fallback: strin
           </>
         )}
       </div>
-      {search && <SearchLink url={search} shop={shop} alternatives={choices.length > 0} />}
+      {search && <SearchLink {...search} alternatives={choices.length > 0} />}
     </>
   )
+}
+
+/** В справочнике есть названия магазинов. Адрес основного магазина также известен из карточки вещи. */
+export function matchesStore(
+  data: Pick<Matches, 'stores' | 'marketplace' | 'search'>,
+  selected: string,
+  fallback: string,
+) {
+  const { stores, marketplace, search } = data
+  return Array.isArray(stores) && stores.every((name) => typeof name === 'string' && name.trim())
+    && stores.includes(marketplace)
+    && marketplace === (selected || stores[0])
+    && safeShopUrl(search, marketplace === stores[0] ? fallback : undefined)
+}
+
+/** При сбое второго магазина ссылка явно называет основной. Во время загрузки площадки не смешиваем. */
+export function searchTarget(
+  result: Pick<Matches, 'search' | 'marketplace'> | null | undefined,
+  selected: string,
+  primary: string | undefined,
+  fallback: string,
+) {
+  if (result) return { url: result.search, shop: result.marketplace }
+  if (result === undefined && selected && selected !== primary) return null
+  return { url: fallback, shop: primary }
 }
 
 function SearchLink({ url, shop, alternatives }: { url: string; shop?: string; alternatives?: boolean }) {
@@ -145,13 +177,18 @@ function SearchLink({ url, shop, alternatives }: { url: string; shop?: string; a
   )
 }
 
-/** Карточка должна вести на тот же HTTPS-сайт, что и поиск выбранного магазина. */
-export function safeShopUrl(url: string, search?: string) {
+function shopOrigin(url: string) {
   try {
     const target = new URL(url)
-    return target.protocol === 'https:' && !target.username && !target.password && !target.port
-      && (search === undefined || target.origin === new URL(search).origin)
+    const direct = url.startsWith('https://') && !target.username && !target.password && !target.port
+    return direct ? target.origin : undefined
   } catch {
-    return false
+    return undefined
   }
+}
+
+/** Карточка должна вести на тот же HTTPS-сайт, что и поиск выбранного магазина. */
+export function safeShopUrl(url: string, search?: string) {
+  const origin = shopOrigin(url)
+  return !!origin && (search === undefined || origin === shopOrigin(search))
 }

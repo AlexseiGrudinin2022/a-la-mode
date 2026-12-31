@@ -2,7 +2,7 @@ package ru.lookbook.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import org.junit.jupiter.api.Test;
 import ru.lookbook.dto.Dto.Listing;
@@ -33,8 +33,8 @@ class OzonDecoderTest {
             """);
     assertThat(decoder.fromFeed(rows))
         .containsExactly(new Listing("Свитер", "https://www.ozon.ru/product/11/", 2300, 4.8));
-    ((com.fasterxml.jackson.databind.node.ObjectNode) rows.get(0)).put("isAvailable", false);
-    ((com.fasterxml.jackson.databind.node.ObjectNode) rows.get(2)).put("isAvailable", true);
+    ((tools.jackson.databind.node.ObjectNode) rows.get(0)).put("isAvailable", false);
+    ((tools.jackson.databind.node.ObjectNode) rows.get(2)).put("isAvailable", true);
     assertThat(decoder.fromFeed(rows))
         .extracting(Listing::url)
         .containsExactly("https://www.ozon.ru/product/13/");
@@ -57,6 +57,49 @@ class OzonDecoderTest {
     assertThat(items).extracting(Listing::price).containsExactly(3000, 1200);
     assertThat(items).allMatch(l -> l.rating() == null);
     assertThat(parser.search("<html>Без предложений</html>").items()).isEmpty();
+  }
+
+  @Test
+  void rejectsJsonOffersThatContradictTheProductSkuOrUrl() {
+    final String html = """
+        <script type="application/ld+json">
+        {"@type":"Product","name":"Свитер","url":"/product/sviter-42/","sku":"42","offers":[
+          {"url":"/product/43/","price":100,"priceCurrency":"RUB","availability":"InStock"},
+          {"url":"/product/42/","sku":"43","price":200,"priceCurrency":"RUB","availability":"InStock"},
+          {"url":"/product/42/?ad=1","sku":"42","price":2300,"priceCurrency":"RUB","availability":"InStock"}
+        ]}
+        </script>
+        """;
+    assertThat(parser.search(html).items())
+        .containsExactly(new Listing("Свитер", "https://www.ozon.ru/product/42/", 2300, null));
+    assertThat(parser.search(html.replace("sviter-42", "sviter-43")).items()).isEmpty();
+    assertThat(parser.product(html, OzonProductLink.query("43").orElseThrow())).isEmpty();
+  }
+
+  @Test
+  void readsProductAndOfferIdentifiersFromSeparateMicrodataScopes() {
+    final String html = """
+        <div itemscope itemtype="https://schema.org/Product">
+          <h1 itemprop="name">Пуловер</h1>
+          <div itemprop="offers" itemscope itemtype="https://schema.org/Offer">
+            <link itemprop="url" href="/product/88/">
+            <meta itemprop="priceCurrency" content="RUB">
+            <meta itemprop="price" content="400">
+            <link itemprop="availability" href="https://schema.org/InStock">
+          </div>
+          <div itemprop="offers" itemscope itemtype="https://schema.org/Offer">
+            <link itemprop="url" href="/product/77/">
+            <meta itemprop="priceCurrency" content="RUB">
+            <meta itemprop="price" content="2800">
+            <link itemprop="availability" href="https://schema.org/InStock">
+          </div>
+          <link itemprop="url" href="/product/pulover-77/">
+          <meta itemprop="sku" content="77">
+        </div>
+        """;
+    assertThat(parser.search(html).items())
+        .containsExactly(new Listing("Пуловер", "https://www.ozon.ru/product/77/", 2800, null));
+    assertThat(parser.search(html.replace("pulover-77", "pulover-88")).items()).isEmpty();
   }
 
   @Test

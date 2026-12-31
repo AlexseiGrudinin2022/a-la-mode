@@ -19,6 +19,18 @@ class Components(unittest.TestCase):
         self.assertEqual(select({"services/marketplace-service/pom.xml"})["services"], ["marketplace-service"])
         self.assertIn("marketplace-service", select({"service-dependencies/shopping-api/pom.xml"})["services"])
 
+    def test_catalog_changes_do_not_publish_client_installers(self):
+        plan = select({".github/changes.py", ".github/test_changes.py", "docker-compose.yml",
+                       "services/marketplace-service/pom.xml", "frontend/src/ProductLink.tsx"})
+        self.assertTrue(plan["backend"] and plan["frontend"])
+        self.assertFalse(plan["android"] or plan["windows"])
+        self.assertFalse(select({".github/workflows/build.yml"})["android"])
+
+    def test_explicit_run_builds_all_components(self):
+        plan = select({".github/workflows/build.yml", ".github/release.sh"})
+        self.assertEqual(len(plan["services"]), 9)
+        self.assertTrue(all(plan.values()))
+
     def test_clients(self):
         for path, target in [("clients/windows/build.ps1", "windows"), ("clients/android/settings.gradle", "android"),
                              ("frontend/src/api.ts", "frontend")]:
