@@ -102,7 +102,7 @@ public class SeasonalStyleService {
     return INSULATED.stream().anyMatch(name::contains);
   }
 
-  /** Учитывает явные признаки лёгких и утеплённых вещей в гардеробе и в каталоге Ozon. */
+  /** Учитывает явные признаки лёгких и утеплённых вещей в гардеробе и в каталоге магазина. */
   boolean suitableName(final String title, final Conditions c) {
     final String name = title.toLowerCase(Locale.ROOT);
     if (insulated(name)) {

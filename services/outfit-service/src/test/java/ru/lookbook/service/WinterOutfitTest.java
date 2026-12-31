@@ -30,7 +30,7 @@ class WinterOutfitTest {
   void setup() throws IOException {
     final var mapper = new ObjectMapper();
     final var catalog = new ProductCatalogService(mapper);
-    final var links = new ProductLinks(catalog);
+    final var links = new ProductLinks(catalog, new StoreDirectory("ozon"));
     settings =
         new Dto.Settings(
             0L,

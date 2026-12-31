@@ -2,45 +2,15 @@
   "openapi": "3.0.3",
   "info": {
     "title": "shopping",
-    "version": "1.2.0"
+    "version": "2.0.0"
   },
   "paths": {
-    "/internal/v1/products/{id}": {
-      "get": {
-        "tags": [
-          "Shopping"
-        ],
-        "operationId": "product",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Product"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "in": "path"
-          }
-        ]
-      }
-    },
-    "/internal/v1/ozon/search": {
+    "/internal/v1/marketplace/search": {
       "post": {
         "tags": [
-          "Ozon"
+          "Marketplace"
         ],
-        "operationId": "searchOzon",
+        "operationId": "searchMarketplace",
         "requestBody": {
           "required": true,
           "content": {
@@ -53,7 +23,7 @@
         },
         "responses": {
           "200": {
-            "description": "Проверенные карточки Ozon",
+            "description": "Карточки выбранного магазина или действующее ограничение",
             "content": {
               "application/json": {
                 "schema": {
@@ -64,6 +34,9 @@
           },
           "503": {
             "description": "Источник недоступен"
+          },
+          "400": {
+            "description": "Магазин отключён или запрос некорректен"
           }
         }
       }
@@ -71,42 +44,22 @@
   },
   "components": {
     "schemas": {
-      "Product": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "search": {
-            "type": "string"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "details": {
-            "type": "string"
-          },
-          "style": {
-            "type": "string"
-          },
-          "air": {
-            "type": "string"
-          }
-        }
-      },
       "CatalogQuery": {
         "type": "object",
         "required": [
-          "query"
+          "query",
+          "store"
         ],
         "properties": {
           "query": {
             "type": "string",
             "minLength": 1,
             "maxLength": 512
+          },
+          "store": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           }
         }
       },
@@ -145,6 +98,25 @@
             "items": {
               "$ref": "#/components/schemas/CatalogItem"
             }
+          },
+          "pause": {
+            "$ref": "#/components/schemas/CatalogPause"
+          }
+        }
+      },
+      "CatalogPause": {
+        "type": "object",
+        "required": [
+          "verificationRequired",
+          "retryAt"
+        ],
+        "properties": {
+          "verificationRequired": {
+            "type": "boolean"
+          },
+          "retryAt": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       }

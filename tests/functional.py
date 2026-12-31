@@ -54,15 +54,22 @@ def compare():
     admin, user, other = Client(), Client(), Client()
     user.call("config", status=401)
     assert admin.enter(True)["role"] == "ADMIN"
+    user.call("openapi", status=401)
+    for private in ("gateway-schema", "v3/api-docs", "swagger-ui/index.html", "internal/v1/settings"):
+        response = user.http.get(BASE[:-4] + private, timeout=10)
+        assert response.status_code == 404, private
     schema = admin.call("openapi")
     assert "/api/items" in schema["paths"] and all(p.startswith("/api/") for p in schema["paths"])
     account = user.enter()
     other.enter()
     assert account["role"] == "VISITOR"
+    user.call("openapi", status=403)
+    user.call("admin/settings", status=403)
     path = "admin/users/" + str(account["id"]) + "/role"
     for role, status in [("ADMIN", 200), ("VISITOR", 403)]:
         admin.call(path, "PUT", {"role": role})
         user.call("admin/users", status=status)
+        user.call("openapi", status=status)
     assert user.http.post(BASE + "items", headers={"X-CSRF-TOKEN": "invalid"}, timeout=10).status_code == 403
     REPORT["accounts"] = "registration, CSRF, live roles, restrictions"
     conf = user.call("config")
@@ -125,6 +132,10 @@ def compare():
     a, b = user.call("items/batch", "POST", {"items": [edit, dict(edit, draft=repeat["draft"])]})
     garment, photo = "items/" + str(a["id"]), "photos/" + a["photoId"]
     assert user.call(garment + "/favorite?value=true", "PUT")["favorite"]
+    literal = "O'Neil & <b>джинсы</b>"
+    assert user.call(garment, "PUT", dict(edit, draft=None, name=literal))["name"] == literal
+    assert any(row["name"] == literal for row in user.call("items?demo=false")["items"])
+    other.call(garment, "PUT", dict(edit, draft=None), status=404)
     old = user.call(photo + "?view=PHOTO")
     other.http.headers.update({"X-Owner": str(account["id"]), "X-Role": "ADMIN"})
     other.call("admin/users", status=403)

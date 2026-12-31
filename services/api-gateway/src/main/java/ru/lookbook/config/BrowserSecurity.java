@@ -50,11 +50,10 @@ public class BrowserSecurity {
                 e.authenticationEntryPoint(new HttpStatusServerEntryPoint(HttpStatus.UNAUTHORIZED)))
         .authorizeExchange(
             a ->
-                a.pathMatchers("/gateway-schema")
+                a.pathMatchers("/api/auth/session", "/api/auth/login", "/api/auth/register",
+                        "/api/auth/logout", "/api/health")
                     .permitAll()
-                    .pathMatchers("/api/auth/**", "/api/health")
-                    .permitAll()
-                    .pathMatchers("/api/admin/**")
+                    .pathMatchers("/api/admin/**", "/api/openapi", "/api/openapi/**")
                     .hasRole("ADMIN")
                     .pathMatchers("/api/**")
                     .authenticated()

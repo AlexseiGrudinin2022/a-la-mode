@@ -159,6 +159,7 @@ services:
       - ./db/${COMPOSE_PROJECT_NAME}/v2/keys/outfit:/run/db:ro
     environment:
       <<: *env
+      MARKET_STORES: ${MARKETPLACES:-ozon}
       SPRING_CONFIG_IMPORT: configtree:/run/shared/,configtree:/run/db/
       SPRING_R2DBC_URL: r2dbc:postgresql://db:5432/lookbook
       SPRING_R2DBC_POOL_INITIAL_SIZE: 1
@@ -167,20 +168,22 @@ services:
       SPRING_R2DBC_USERNAME: outfit
       SPRING_FLYWAY_USER: outfit
       JAVA_TOOL_OPTIONS: "-Xmx384m -XX:ActiveProcessorCount=2 -Xss512k -Djava.awt.headless=true"
-  ozon-service:
+  marketplace-service:
     <<: *app
     build:
       context: .
       target: runtime
       args:
-        SERVICE: ozon-service
+        SERVICE: marketplace-service
     volumes:
       - ./db/${COMPOSE_PROJECT_NAME}/v2/keys/shared:/run/shared:ro
+      - ./db/${COMPOSE_PROJECT_NAME}/v2/marketplace:/run/marketplace:ro
       - ./db/${COMPOSE_PROJECT_NAME}/v2/ozon-feed:/run/ozon-feed:ro
     environment:
       <<: *env
+      MARKET_STORES: ${MARKETPLACES:-ozon}
       MARKET_FEED_URL: ${OZON_FEED_URL:-}
-      MARKET_FEED_MAX_AGE: ${OZON_FEED_MAX_AGE:-1h}
+      MARKET_FEED_MAX_AGE: ${MARKET_FEED_MAX_AGE:-${OZON_FEED_MAX_AGE:-1h}}
       MARKET_REJECTION_PAUSE: ${OZON_REJECTION_PAUSE:-1m}
       MARKET_PRODUCT_DELAY: ${OZON_PRODUCT_DELAY:-1s}
       MARKET_APIFY_TOKEN: ${OZON_APIFY_TOKEN:-}
@@ -196,13 +199,14 @@ services:
       - ./db/${COMPOSE_PROJECT_NAME}/v2/keys/shopping:/run/db:ro
     environment:
       <<: *env
+      MARKET_STORES: ${MARKETPLACES:-ozon}
       SPRING_CONFIG_IMPORT: configtree:/run/shared/,configtree:/run/db/
       SPRING_R2DBC_URL: r2dbc:postgresql://db:5432/lookbook
       SPRING_R2DBC_POOL_INITIAL_SIZE: 1
       SPRING_R2DBC_POOL_MAX_SIZE: 8
       SPRING_FLYWAY_URL: jdbc:postgresql://db:5432/lookbook
-      MARKET_DAILY_LIMIT: ${OZON_DAILY_LIMIT:-30}
-      MARKET_TTL: ${OZON_TTL:-15m}
+      MARKET_DAILY_LIMIT: ${MARKET_DAILY_LIMIT:-${OZON_DAILY_LIMIT:-30}}
+      MARKET_TTL: ${MARKET_TTL:-${OZON_TTL:-15m}}
       SPRING_R2DBC_USERNAME: shopping
       SPRING_FLYWAY_USER: shopping
   weather-service:

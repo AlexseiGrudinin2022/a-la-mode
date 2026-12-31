@@ -40,7 +40,7 @@ public class ShoppingController {
       @RequestParam final String product,
       @RequestParam(required = false) final Style style,
       @RequestParam(required = false) final Air air,
-      @RequestParam(defaultValue = "Ozon") final String store) {
+      @RequestParam(required = false) final String store) {
     return market.matches(product, style, air, store).map(mapper::model);
   }
 

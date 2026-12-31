@@ -8,7 +8,6 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import reactor.core.publisher.Mono;
@@ -20,7 +19,6 @@ import ru.lookbook.dto.Catalog.Air;
 import ru.lookbook.dto.Catalog.Style;
 import ru.lookbook.dto.Dto.Offer;
 import ru.lookbook.dto.Dto.Settings;
-import ru.lookbook.mapper.CatalogMapper;
 import ru.platform.Peer;
 
 /** Координация подбора при совместном обращении к модели или отказе внешних зависимостей. */
@@ -59,10 +57,11 @@ class MarketServiceTest {
     final var catalog = new ProductCatalogService(new ObjectMapper());
     final var shop = Mockito.mock(ShoppingService.class);
     final var cache = Mockito.mock(MarketCacheService.class);
-    final var store = new OzonMarketplace(peer, Mockito.mock(CatalogMapper.class));
+    final var stores = new StoreDirectory("ozon,wildberries");
+    final var store = stores.primary();
     final var service =
         new MarketService(
-            Map.of(store.name(), store), shop, new ProductLinks(catalog), cache, model, new ListingRanker(catalog));
+            stores, shop, new ProductLinks(catalog, stores), cache, model, new ListingRanker(catalog));
     final var offer = new Offer("knit", "Свитер", "бежевый", null, null, true);
     final var settings = new Settings(1L, List.of(), null, List.of(), List.of(offer), 1, true);
     final String prompt = "Свитер бежевый повседневный стиль зима";
@@ -73,12 +72,12 @@ class MarketServiceTest {
     when(peer.post("ai-service", AI_PATH, 0, texts, Scores.class))
         .thenReturn(Mono.error(new IllegalStateException()));
     when(cache.load(store, prompt)).thenReturn(Mono.error(new IllegalStateException()));
-    StepVerifier.create(service.matches("knit", Style.CASUAL, Air.COLD, store.name()))
+    StepVerifier.create(service.matches("knit", Style.CASUAL, Air.COLD, store.id))
         .assertNext(
             result -> {
               assertThat(result.neural()).isFalse();
               assertThat(result.choices()).isEmpty();
-              assertThat(result.search()).isEqualTo(ProductLinks.search(prompt));
+              assertThat(result.search()).isEqualTo(store.searchUrl(prompt));
             })
         .verifyComplete();
     verify(cache).load(store, prompt);

@@ -35,10 +35,6 @@ public class ShoppingService {
         p.bought());
   }
 
-  public Mono<Dto.Product> product(final String id) {
-    return settings().map(s -> links.product(s, id, "", null, null));
-  }
-
   public Flux<Dto.Purchase> list(final long owner, final boolean demo) {
     return settings().flatMapMany(s -> repository.list(owner, demo).map(p -> dto(s, p)));
   }

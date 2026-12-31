@@ -13,7 +13,7 @@
     <module>services/media-service</module>
     <module>services/wardrobe-service</module>
     <module>services/weather-service</module>
-    <module>services/ozon-service</module>
+    <module>services/marketplace-service</module>
     <module>services/shopping-service</module>
     <module>services/outfit-service</module>
   </modules>

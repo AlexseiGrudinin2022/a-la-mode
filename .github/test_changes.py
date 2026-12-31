@@ -15,9 +15,9 @@ class Components(unittest.TestCase):
                          ["ai-service", "media-service"])
         self.assertEqual(len(select({"service-dependencies/security-starter/pom.xml"})["services"]), 9)
 
-    def test_ozon(self):
-        self.assertEqual(select({"services/ozon-service/pom.xml"})["services"], ["ozon-service"])
-        self.assertIn("ozon-service", select({"service-dependencies/shopping-api/pom.xml"})["services"])
+    def test_marketplace(self):
+        self.assertEqual(select({"services/marketplace-service/pom.xml"})["services"], ["marketplace-service"])
+        self.assertIn("marketplace-service", select({"service-dependencies/shopping-api/pom.xml"})["services"])
 
     def test_clients(self):
         for path, target in [("clients/windows/build.ps1", "windows"), ("clients/android/settings.gradle", "android"),
