@@ -18,6 +18,7 @@ import ru.lookbook.dto.PhotoRecipe.Action;
 import ru.lookbook.dto.PhotoRecipe.Mode;
 import ru.lookbook.dto.PhotoRecipe.Step;
 import ru.lookbook.entity.RecipeIndex;
+import ru.lookbook.entity.StoredFile;
 import ru.lookbook.service.FlatTemplateService.Shape;
 
 /** Проверяет исполнение шаблонов без ONNX и возврат к анализу в неоднозначных случаях. */
@@ -131,7 +132,8 @@ class PhotoRecipeTest {
   }
 
   private static RecipeIndex entry(final String signature, final Kind kind) {
-    return new RecipeIndex(null, "first", signature, kind);
+    final var file = new StoredFile(1, "media", "users/1/recipe", "checksum", 1);
+    return new RecipeIndex(file, PhotoRecipe.VERSION, "first", signature, kind);
   }
 
   private static MockMultipartFile file(final BufferedImage input) throws Exception {

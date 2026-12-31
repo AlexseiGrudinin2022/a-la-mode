@@ -2,137 +2,96 @@ package ru.lookbook.repository;
 
 import java.util.List;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
-import org.springframework.r2dbc.core.DatabaseClient;
-import org.springframework.stereotype.Repository;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.r2dbc.repository.Modifying;
+import org.springframework.data.r2dbc.repository.Query;
+import org.springframework.data.repository.Repository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import ru.lookbook.dto.Catalog.Color;
-import ru.lookbook.dto.Catalog.Kind;
-import ru.lookbook.dto.Catalog.Presentation;
-import ru.lookbook.dto.Catalog.Style;
 import ru.lookbook.entity.Garment;
 import ru.lookbook.entity.Operation;
 
 /** Запросы гардероба. Владелец обязателен для каждой выборки и записи. */
-@Repository
-@RequiredArgsConstructor
-public class GarmentRepository {
-  private final DatabaseClient db;
+public interface GarmentRepository extends Repository<Garment, Long> {
+  Mono<Boolean> existsByOwnerAndDemoFalse(long owner);
 
-  private Garment map(final io.r2dbc.spi.Readable r) {
-    return new Garment(
-        r.get("id", Long.class),
-        r.get("owner_id", Long.class),
-        r.get("demo", Boolean.class),
-        r.get("photo", UUID.class),
-        r.get("name", String.class),
-        Kind.valueOf(r.get("kind", String.class)),
-        Color.valueOf(r.get("color", String.class)),
-        Style.valueOf(r.get("style", String.class)),
-        Presentation.valueOf(r.get("presentation", String.class)),
-        r.get("category", String.class),
-        r.get("favorite", Boolean.class));
+  Mono<Long> countByOwnerAndDemo(long owner, boolean demo);
+
+  Flux<Garment> findByOwnerAndDemoOrderByIdAsc(long owner, boolean demo);
+
+  Flux<Garment> findByOwnerAndDemoOrderByIdDesc(long owner, boolean demo, Pageable page);
+
+  Flux<Garment> findByOwnerAndIdIn(long owner, List<Long> ids);
+
+  Flux<Garment> findByOwnerAndOperationOrderByIdAsc(long owner, UUID operation);
+
+  Mono<Garment> save(Garment garment);
+
+  /** Весь гардероб для подбора читается по порядку добавления, страница начинается с новых вещей. */
+  default Flux<Garment> list(final long owner, final boolean demo, final int size, final int page) {
+    return size == 0
+        ? findByOwnerAndDemoOrderByIdAsc(owner, demo)
+        : findByOwnerAndDemoOrderByIdDesc(owner, demo, PageRequest.of(page, size));
   }
 
-  public Mono<Long> count(final long owner, final boolean demo) {
-    return db.sql("SELECT count(*) FROM garments WHERE owner_id=:o AND demo=:d")
-        .bind("o", owner)
-        .bind("d", demo)
-        .map(r -> r.get(0, Long.class))
-        .one();
+  default Flux<Garment> selected(final long owner, final List<Long> ids) {
+    return ids.isEmpty() ? Flux.empty() : findByOwnerAndIdIn(owner, ids);
   }
 
-  public Flux<Garment> list(
-      final long owner, final boolean demo, final int size, final long offset) {
-    var sql =
-        db.sql(
-                "SELECT * FROM garments WHERE owner_id=:o AND demo=:d "
-                    + (size == 0 ? "ORDER BY id" : "ORDER BY id DESC LIMIT :n OFFSET :off"))
-            .bind("o", owner)
-            .bind("d", demo);
-    if (size > 0) {
-      sql = sql.bind("n", size).bind("off", offset);
-    }
-    return sql.map(this::map).all();
+  default Flux<Garment> result(final Operation op) {
+    return op.item() == null
+        ? findByOwnerAndOperationOrderByIdAsc(op.owner(), op.id())
+        : selected(op.owner(), List.of(op.item()));
   }
 
-  public Flux<Garment> selected(final long owner, final List<Long> ids) {
-    return db.sql("SELECT * FROM garments WHERE owner_id=:o AND id=ANY(:ids)")
-        .bind("o", owner)
-        .bind("ids", ids.toArray(Long[]::new))
-        .map(this::map)
-        .all();
+  /** Новая вещь запоминает операцию, при правке исходная связь сохраняется. */
+  default Mono<Garment> store(final Garment g, final UUID operation) {
+    return g.id() == null
+        ? save(g.withOperation(operation))
+        : update(
+            g.owner(),
+            g.id(),
+            g.name(),
+            g.kind().name(),
+            g.color().name(),
+            g.style().name(),
+            g.presentation().name(),
+            g.categoryId(),
+            g.favorite());
   }
 
-  public Flux<Garment> result(final Operation op) {
-    if (op.item() != null) {
-      return selected(op.owner(), List.of(op.item()));
-    }
-    return db.sql("SELECT * FROM garments WHERE owner_id=:o AND operation=:op ORDER BY id")
-        .bind("o", op.owner())
-        .bind("op", op.id())
-        .map(this::map)
-        .all();
-  }
+  /** RETURNING выдаёт результат правки владельца без второго чтения и гонки с удалением. */
+  @Query("""
+      UPDATE garments SET name=:name,kind=:kind,color=:color,style=:style,presentation=:presentation,
+      category=NULLIF(:category,''),favorite=:favorite
+      WHERE id=:id AND owner_id=:owner RETURNING *
+      """)
+  Mono<Garment> update(
+      long owner,
+      long id,
+      String name,
+      String kind,
+      String color,
+      String style,
+      String presentation,
+      String category,
+      boolean favorite);
 
-  public Mono<Garment> save(final Garment g, final UUID operation) {
-    final var sql =
-        g.id() == null
-            ? db.sql(
-                    """
- INSERT INTO garments(owner_id,demo,photo,operation,name,kind,color,style,presentation,category,favorite)
- VALUES(:o,:d,:p,:op,:name,:k,:c,:s,:v,NULLIF(:a,''),:f) RETURNING *
-""")
-                .bind("d", g.demo())
-                .bind("p", g.photoId())
-                .bind("op", operation)
-            : db.sql(
-                    """
- UPDATE garments SET name=:name,kind=:k,color=:c,style=:s,presentation=:v,category=NULLIF(:a,''),favorite=:f
- WHERE id=:i AND owner_id=:o RETURNING *
-""")
-                .bind("i", g.id());
-    return sql.bind("o", g.owner())
-        .bind("name", g.name())
-        .bind("k", g.kind().name())
-        .bind("c", g.color().name())
-        .bind("s", g.style().name())
-        .bind("v", g.presentation().name())
-        .bind("a", java.util.Objects.toString(g.categoryId(), ""))
-        .bind("f", g.favorite())
-        .map(this::map)
-        .one();
-  }
+  /** Меняет только отметку и возвращает ту же редакцию одним обращением к PostgreSQL. */
+  @Query("UPDATE garments SET favorite=:value WHERE id=:id AND owner_id=:owner RETURNING *")
+  Mono<Garment> favorite(long owner, long id, boolean value);
 
-  public Mono<Garment> favorite(final long owner, final long id, final boolean value) {
-    return db.sql("UPDATE garments SET favorite=:v WHERE id=:i AND owner_id=:o RETURNING *")
-        .bind("o", owner)
-        .bind("i", id)
-        .bind("v", value)
-        .map(this::map)
-        .one();
-  }
+  /** Проверка отложенной операции и возврат фото для события входят в одно удаление. */
+  @Query("""
+      DELETE FROM garments WHERE owner_id=:owner AND id=:id
+      AND NOT EXISTS(SELECT 1 FROM operations WHERE item=:id AND changes IS NOT NULL)
+      RETURNING *
+      """)
+  Mono<Garment> delete(long owner, long id);
 
-  public Mono<Garment> delete(final long owner, final long id) {
-    return db.sql(
-            """
-            DELETE FROM garments WHERE owner_id=:o AND id=:i
-            AND NOT EXISTS(SELECT 1 FROM operations WHERE item=:i AND changes IS NOT NULL)
-            RETURNING *
-            """)
-        .bind("o", owner)
-        .bind("i", id)
-        .map(this::map)
-        .one();
-  }
-
-  public Mono<Void> reset(final long owner, final List<String> removed) {
-    return db.sql("UPDATE garments SET category=NULL WHERE owner_id=:o AND category=ANY(:removed)")
-        .bind("o", owner)
-        .bind("removed", removed.toArray(String[]::new))
-        .fetch()
-        .rowsUpdated()
-        .then();
-  }
+  /** Снимает все удалённые категории за один проход без загрузки вещей в память. */
+  @Modifying
+  @Query("UPDATE garments SET category=NULL WHERE owner_id=:owner AND category=ANY(:removed)")
+  Mono<Void> reset(long owner, String[] removed);
 }

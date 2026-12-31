@@ -36,7 +36,8 @@ public class ShoppingService {
   }
 
   public Flux<Dto.Purchase> list(final long owner, final boolean demo) {
-    return settings().flatMapMany(s -> repository.list(owner, demo).map(p -> dto(s, p)));
+    return settings()
+        .flatMapMany(s -> repository.findAllByOwnerIdAndDemoOrderByIdDesc(owner, demo).map(p -> dto(s, p)));
   }
 
   public Mono<Dto.Purchase> put(final long owner, final Dto.Order order) {
@@ -57,6 +58,6 @@ public class ShoppingService {
   }
 
   public Mono<Void> delete(final long owner, final long id) {
-    return repository.delete(owner, id);
+    return repository.deleteByOwnerIdAndId(owner, id);
   }
 }

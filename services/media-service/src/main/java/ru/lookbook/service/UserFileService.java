@@ -45,9 +45,20 @@ class UserFileService {
       final String mime,
       final byte[] bytes) {
     final var key = "users/" + owner + "/" + path + "/" + UUID.randomUUID() + suffix;
-    return Mono.fromCallable(() -> new StoredFile(owner, bucket, key, hash(bytes), bytes.length))
+    return Mono.fromCallable(() -> hash(bytes))
         .subscribeOn(Schedulers.boundedElastic())
-        .flatMap(f -> records.reserve(f).then(objects.put(bucket, key, bytes, mime)).thenReturn(f));
+        .flatMap(checksum -> records.reserve(owner, bucket, key, checksum, bytes.length))
+        .flatMap(file -> objects.put(bucket, key, bytes, mime).thenReturn(file));
+  }
+
+  Mono<Void> retain(final long owner, final StoredFile file) {
+    if (owner != file.ownerId() || file.deadline() == null) {
+      return Mono.error(new IllegalStateException("Нет действующего резервирования файла"));
+    }
+    return records.retain(owner, file.objectKey(), file.deadline())
+        .filter(count -> count == 1)
+        .switchIfEmpty(Mono.error(new IllegalStateException("Отсутствует активная запись о файле")))
+        .then();
   }
 
   Mono<byte[]> read(final long owner, final StoredFile f) {
@@ -74,12 +85,13 @@ class UserFileService {
   @org.springframework.scheduling.annotation.Scheduled(
       fixedDelayString = "${media.cleanup-delay:15s}")
   Mono<Void> cleanup() {
-    return Flux.defer(() -> records.expired(CLEANUP_BATCH_SIZE, CLEANUP_LEASE))
+    return Flux.defer(() -> records.expired(CLEANUP_BATCH_SIZE, CLEANUP_LEASE.toMillis()))
         .flatMap(
             f ->
                 objects
                     .remove(f.bucket(), f.objectKey())
-                    .then(records.forget(f))
+                    .then(records.deleteByOwnerIdAndObjectKeyAndDeadline(
+                        f.ownerId(), f.objectKey(), f.deadline()))
                     .onErrorResume(
                         e -> {
                           log.warn("Очистка объекта отложена");

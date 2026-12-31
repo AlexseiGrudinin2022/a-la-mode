@@ -115,7 +115,7 @@ public class PhotoService {
                                 .filter(
                                     r ->
                                         r.steps().size() == 1
-                                            && match.getKind() == r.steps().getFirst().kind())
+                                            && match.kind() == r.steps().getFirst().kind())
                                 .map(
                                     r ->
                                         List.of(

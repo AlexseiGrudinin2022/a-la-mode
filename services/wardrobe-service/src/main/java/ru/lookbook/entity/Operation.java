@@ -1,6 +1,15 @@
 package ru.lookbook.entity;
 
 import java.util.UUID;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.relational.core.mapping.Column;
+import org.springframework.data.relational.core.mapping.Table;
 
 /** Отложенное изменение. После публикации остаётся только ключ повтора. */
-public record Operation(UUID id, long owner, String changes, Long item) {}
+@Table("operations")
+public record Operation(
+    @Id UUID id,
+    @Column("owner_id") long owner,
+    @Column("request_key") String requestKey,
+    String changes,
+    Long item) {}

@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -20,6 +21,7 @@ import ru.lookbook.dto.Dto;
 import ru.lookbook.dto.Dto.Administration;
 import ru.lookbook.dto.Dto.Category;
 import ru.lookbook.dto.Dto.Settings;
+import ru.lookbook.entity.AppSettings;
 import ru.lookbook.repository.SettingsRepository;
 import ru.platform.Json;
 import ru.platform.Peer;
@@ -68,7 +70,7 @@ public class SettingsService {
   /** Сохраняет правки администратора и добавляет новые критерии после обновления. */
   public Mono<Settings> current() {
     return repository
-        .current()
+        .findById(AppSettings.SINGLETON)
         .map(
             row ->
                 row.payload() == null
@@ -137,11 +139,11 @@ public class SettingsService {
                                         0,
                                         Dto.Weather.class)
                                     .then();
+                        final var row = new AppSettings(AppSettings.SINGLETON, old.revision(), json.write(next));
                         return check
-                            .then(repository.update(old.revision(), json.write(next)))
-                            .filter(Boolean::booleanValue)
-                            .switchIfEmpty(Mono.error(conflict()))
-                            .flatMap(ok -> admin(next));
+                            .then(repository.save(row))
+                            .onErrorMap(OptimisticLockingFailureException.class, ignored -> conflict())
+                            .flatMap(saved -> admin(next));
                       });
             });
   }

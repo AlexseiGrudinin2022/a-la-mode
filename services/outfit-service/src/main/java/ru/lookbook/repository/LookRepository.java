@@ -1,90 +1,60 @@
 package ru.lookbook.repository;
 
-import java.util.List;
-import lombok.RequiredArgsConstructor;
-import org.springframework.r2dbc.core.DatabaseClient;
-import org.springframework.stereotype.Repository;
-import org.springframework.transaction.reactive.TransactionalOperator;
+import org.springframework.data.r2dbc.repository.Modifying;
+import org.springframework.data.r2dbc.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import ru.lookbook.dto.Catalog.Season;
 import ru.lookbook.entity.Look;
 
-/** Удаление вещи и сохранение образа синхронизируются по владельцу. */
-@Repository
-@RequiredArgsConstructor
-public class LookRepository {
-  private final DatabaseClient db;
-  private final TransactionalOperator tx;
+/** Читает образы владельца и синхронизирует их запись с удалением вещей. */
+public interface LookRepository extends Repository<Look, Long> {
+  Flux<Look> findByOwnerAndDemoOrderByIdDesc(long owner, boolean demo);
 
-  private Mono<Integer> lock(final long owner) {
-    return db.sql("SELECT pg_advisory_xact_lock(:o)").bind("o", owner).map(row -> 1).one();
-  }
+  Mono<Void> deleteByOwnerAndId(long owner, long id);
 
-  public Mono<Long> save(final Look look) {
-    var sql =
-        db.sql(
-                """
-                 INSERT INTO looks(owner_id,demo,occasion,season,temperature,items)
-                 SELECT :o,:d,:e,NULLIF(:s,''),:t,:items WHERE NOT EXISTS(
-                     SELECT 1 FROM deleted_garments WHERE id=ANY(:items))
-                 RETURNING id
-                """)
-            .bind("o", look.getOwner())
-            .bind("d", look.isDemo())
-            .bind("e", look.getOccasion())
-            .bind("s", java.util.Objects.toString(look.getSeason(), ""))
-            .bind("items", look.getItems().toArray(Long[]::new));
-    sql =
-        look.getTemperature() == null
-            ? sql.bindNull("t", Integer.class)
-            : sql.bind("t", look.getTemperature());
+  /** Блокировка действует только в границах транзакции конкретного владельца. */
+  @Query("SELECT 1 FROM pg_advisory_xact_lock(:owner)")
+  Mono<Integer> lock(long owner);
+
+  /** Одна команда проверяет все вещи и возвращает идентификатор только при успешной вставке. */
+  @Query("""
+      INSERT INTO looks(owner_id,demo,occasion,season,temperature,items)
+      SELECT :owner,:demo,:occasion,:season,:temperature,:items
+      WHERE NOT EXISTS (SELECT 1 FROM deleted_garments WHERE id=ANY(:items))
+      RETURNING id
+      """)
+  Mono<Long> insertIfActive(
+      long owner, boolean demo, String occasion, String season, Integer temperature, Long[] items);
+
+  /** Повторное событие удаления безопасно и при уже зафиксированном маркере. */
+  @Modifying
+  @Query("INSERT INTO deleted_garments(id) VALUES (:item) ON CONFLICT DO NOTHING")
+  Mono<Void> markDeleted(long item);
+
+  /** Оператор включения массива позволяет PostgreSQL использовать GIN-индекс look_items. */
+  @Modifying
+  @Query("DELETE FROM looks WHERE owner_id=:owner AND items @> :items")
+  Mono<Void> deleteContaining(long owner, Long[] items);
+
+  /** Не удерживает соединение во время получения гардероба по сети. */
+  @Transactional
+  default Mono<Long> store(final Look look) {
     return lock(look.getOwner())
-        .then(sql.map(r -> r.get("id", Long.class)).one())
-        .as(tx::transactional);
-  }
-
-  public Flux<Look> list(final long owner, final boolean demo) {
-    return db.sql("SELECT * FROM looks WHERE owner_id=:o AND demo=:d ORDER BY id DESC")
-        .bind("o", owner)
-        .bind("d", demo)
-        .map(
-            r ->
-                new Look(
-                    r.get("id", Long.class),
-                    owner,
-                    demo,
-                    r.get("occasion", String.class),
-                    java.util.Optional.ofNullable(r.get("season", String.class))
-                        .map(Season::valueOf)
-                        .orElse(null),
-                    r.get("temperature", Integer.class),
-                    List.of(r.get("items", Long[].class))))
-        .all();
-  }
-
-  public Mono<Void> delete(final long owner, final long id) {
-    return db.sql("DELETE FROM looks WHERE owner_id=:o AND id=:i")
-        .bind("o", owner)
-        .bind("i", id)
-        .fetch()
-        .rowsUpdated()
-        .then();
-  }
-
-  public Mono<Void> invalidate(final long owner, final long item) {
-    return lock(owner)
         .then(
-            db.sql("INSERT INTO deleted_garments VALUES(:i) ON CONFLICT DO NOTHING")
-                .bind("i", item)
-                .fetch()
-                .rowsUpdated())
-        .then(
-            db.sql("DELETE FROM looks WHERE owner_id=:o AND :i=ANY(items)")
-                .bind("o", owner)
-                .bind("i", item)
-                .fetch()
-                .rowsUpdated())
-        .then();
+            insertIfActive(
+                look.getOwner(),
+                look.isDemo(),
+                look.getOccasion(),
+                look.getSeason() == null ? null : look.getSeason().name(),
+                look.getTemperature(),
+                look.getItems().toArray(Long[]::new)));
+  }
+
+  /** Удаление комплектов и отметка об удалённой вещи выполняются вместе. */
+  @Transactional
+  default Mono<Void> invalidate(final long owner, final long item) {
+    return lock(owner).then(markDeleted(item)).then(deleteContaining(owner, new Long[] {item}));
   }
 }

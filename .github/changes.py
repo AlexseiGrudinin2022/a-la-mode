@@ -32,6 +32,9 @@ def select(paths):
     dirty = set()
     for path in paths:
         if path.startswith(("services/", "service-dependencies/")):
+            # README модуля не входит в Docker-контекст. Ресурсы внутри src учитываются.
+            if path.count("/") == 2 and path.endswith("/README.md"):
+                continue
             name = path.split("/")[1]
             if name in {"build-rules", "service-parent"} or name not in modules:
                 rebuild = True

@@ -29,7 +29,7 @@ public class CatalogConfigService {
               final String city = Seasons.fallbackCity(rules.weather().city());
               final var normal = climate.normal(city);
               return Mono.zip(
-                      categories.current(owner, rules), garments.count(owner, false), normal)
+                      categories.current(owner, rules), garments.existsByOwnerAndDemoFalse(owner), normal)
                   .map(
                       data -> {
                         final var personal = data.getT1();
@@ -60,10 +60,10 @@ public class CatalogConfigService {
                                         new Dto.EventOption(
                                             e.id(), e.name(), e.icon(), e.weather()))
                                 .toList(),
-                            data.getT2() > 0,
+                            data.getT2(),
                             weather.season() == null ? Seasons.currentSeason() : weather.season(),
                             personal.categories(),
-                            Seasons.fallbackCity(weather.city()),
+                            city,
                             weather.temperature(),
                             rules.revision(),
                             personal.version(),

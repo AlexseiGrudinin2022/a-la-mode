@@ -1,7 +1,7 @@
 package ru.platform;
 
+import java.util.List;
 import java.util.UUID;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /** Исходящие записи и дедупликация во входящем журнале. */
@@ -11,13 +11,12 @@ public interface Journal {
 
   Mono<Void> append(Event event);
 
-  Flux<Lease> claim();
+  /** Возраст очереди и ограниченная порция сообщений из одного снимка БД. */
+  record Batch(long oldestSeconds, List<Lease> leases) {}
+
+  Mono<Batch> claim();
 
   Mono<Void> settle(Lease lease, boolean success);
 
   Mono<Boolean> accept(Event event);
-
-  Mono<Void> retry(UUID id);
-
-  Mono<Long> oldest();
 }

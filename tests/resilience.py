@@ -46,6 +46,21 @@ def require_qa():
                    for v in config["services"][component]["volumes"])
 
 
+def check_saved_look_removal(user, owner):
+    plan = dict(occasion="WALK", variant=0, demo=True, season="SUMMER", temperature=22)
+    items = user.call("suggestions", "POST", plan)["items"]
+    plan.pop("variant")
+    look = user.call("looks", "POST", dict(plan, items=[item["id"] for item in items]))
+    stored = f"SELECT count(*) FROM outfit.looks WHERE id={look['id']} AND owner_id={owner}"
+    assert db(stored) == "1"
+    removed = items[0]["id"]
+    user.call(f"items/{removed}", "DELETE")
+    eventually(lambda: db(stored) == "0")
+    assert db(f"SELECT count(*) FROM outfit.inbox WHERE aggregate={removed}") == "1"
+    assert user.call("looks?demo=true") == []
+    print("Saved look invalidation OK")
+
+
 def check():
     require_qa()
     user = Client()
@@ -116,6 +131,7 @@ def check():
     assert db(f"SELECT count(*) FROM media.inbox WHERE aggregate={a['id']}") == "1"
     eventually(lambda: db(f"SELECT count(*) FROM media.stored_files WHERE owner_id={owner} AND object_key LIKE '%/photos/%'") == "0")
     print("Event delivery, restart and cleanup OK")
+    check_saved_look_removal(user, owner)
 
 
 if __name__ == "__main__":

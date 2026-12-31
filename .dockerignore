@@ -9,6 +9,7 @@
 !services/ai-service/models/**
 !services/*/build-tools/**
 **/target/**
+**/monthly.bin.gz
 **/.env*
 **/*.log
 **/*.key

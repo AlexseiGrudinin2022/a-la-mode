@@ -31,6 +31,13 @@ class Components(unittest.TestCase):
         self.assertEqual(len(plan["services"]), 9)
         self.assertTrue(all(plan.values()))
 
+    def test_module_documentation_does_not_rebuild_images(self):
+        docs = {"services/media-service/README.md", "service-dependencies/ai-api/README.md"}
+        self.assertFalse(any(select(docs).values()))
+        self.assertEqual(select(docs | {"services/auth-service/pom.xml"})["services"], ["auth-service"])
+        self.assertEqual(select({"services/media-service/src/main/resources/README.md"})["services"],
+                         ["media-service"])
+
     def test_clients(self):
         for path, target in [("clients/windows/build.ps1", "windows"), ("clients/android/settings.gradle", "android"),
                              ("frontend/src/api.ts", "frontend")]:

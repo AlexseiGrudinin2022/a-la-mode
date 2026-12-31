@@ -7,6 +7,7 @@ import { Brand, Login, roleName } from './Account'
 import {
   api,
   createPurchaseWriter,
+  updatePurchase,
   load,
   message,
   session,
@@ -136,7 +137,7 @@ function App({ user, logout }: { user: Account; logout: () => Promise<void> }) {
   const [cfg, configure] = useState<Config>()
   const [data, setData] = useState<Wardrobe>()
   const [purchaseWriter] = useState(createPurchaseWriter)
-  const [demo, mode] = useState(true)
+  const demo = data?.demo ?? true
   const [tab, setTab] = useState<Tab>('closet')
   const [fav, favorites] = useState(false)
   const [modal, open] = useState<Modal>(null)
@@ -154,7 +155,6 @@ function App({ user, logout }: { user: Account; logout: () => Promise<void> }) {
         const wardrobe = await load(demo)
         if (active) {
           configure(config)
-          mode(demo)
           setData(wardrobe)
         }
       })
@@ -232,7 +232,6 @@ function App({ user, logout }: { user: Account; logout: () => Promise<void> }) {
     const updated = await load(next)
     if (sequence !== latest.current) return
     setData(updated)
-    mode(next)
   }
   async function switchTo(next: boolean) {
     if (profile.current) profile.current.open = false
@@ -247,34 +246,34 @@ function App({ user, logout }: { user: Account; logout: () => Promise<void> }) {
   async function favorite(item: Item) {
     try {
       const changed = await api<Item>('items/' + item.id + '/favorite?value=' + !item.favorite, 'PUT')
-      setData((old) => old && { ...old, items: old.items.map((i) => (i.id === changed.id ? changed : i)) })
+      updateCurrent((old) => ({ ...old, items: old.items.map((i) => (i.id === changed.id ? changed : i)) }))
     } catch (e) {
       tell(message(e))
     }
   }
+  // Запоздалый результат записи не должен попасть в другой режим гардероба.
+  function updateCurrent(update: (current: Wardrobe) => Wardrobe) {
+    setData((current) => current?.demo === demo ? update(current) : current)
+  }
   async function order(p: Product, bought: boolean) {
-    const previous = data?.purchases
-    if (!modal)
-      setData(
-        (old) =>
-          old && {
-            ...old,
-            purchases: old.purchases.map((row) => (row.product.id === p.id ? { ...row, bought } : row)),
-          },
-      )
     try {
-      await purchaseWriter.save(p.id, demo, bought, p.style, p.air)
-      await refresh()
+      const purchase = await purchaseWriter.save(p.id, demo, bought, p.style, p.air)
+      updateCurrent((current) => ({
+        ...current,
+        purchases: updatePurchase(current.purchases, purchase),
+      }))
     } catch (e) {
       if (modal) throw e
-      if (previous) setData((old) => old && { ...old, purchases: previous })
       tell(message(e))
     }
   }
   async function discard(id: number) {
     try {
       await purchaseWriter.remove(id)
-      await refresh()
+      updateCurrent((current) => ({
+        ...current,
+        purchases: current.purchases.filter((row) => row.id !== id),
+      }))
     } catch (e) {
       tell(message(e))
     }
@@ -419,7 +418,7 @@ function App({ user, logout }: { user: Account; logout: () => Promise<void> }) {
               demo={demo}
               close={close}
               saved={modal.look}
-              refresh={refresh}
+              changeLooks={(update) => updateCurrent((current) => ({ ...current, looks: update(current.looks) }))}
               add={() => edit()}
             />
           )}

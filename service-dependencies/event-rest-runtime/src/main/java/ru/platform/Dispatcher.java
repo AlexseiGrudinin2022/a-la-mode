@@ -34,10 +34,9 @@ public final class Dispatcher {
     return Mono.defer(
         () ->
             journal
-                .oldest()
-                .doOnNext(age::set)
-                .thenMany(journal.claim().collectList())
-                .flatMapIterable(list -> list)
+                .claim()
+                .doOnNext(batch -> age.set(batch.oldestSeconds()))
+                .flatMapIterable(Journal.Batch::leases)
                 .flatMap(this::deliver, concurrency)
                 .then());
   }

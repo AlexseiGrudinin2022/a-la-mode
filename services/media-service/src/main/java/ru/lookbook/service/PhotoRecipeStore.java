@@ -15,11 +15,13 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 import ru.lookbook.dto.PhotoRecipe;
 import ru.lookbook.dto.PhotoRecipe.Mode;
 import ru.lookbook.entity.RecipeIndex;
+import ru.lookbook.entity.StoredFile;
 import ru.lookbook.repository.RecipeRepository;
 
 /** Согласует версии и содержимое личных сценариев в PostgreSQL и MinIO. */
@@ -32,6 +34,7 @@ class PhotoRecipeStore {
   private static final String PREFIX = "recipes/v" + PhotoRecipe.VERSION;
   private final RecipeRepository index;
   private final UserFileService files;
+  private final TransactionalOperator tx;
   private final ObjectMapper json;
 
   /** Учитывает режим, размер и декодированные пиксели, исключая имя файла и метаданные. */
@@ -51,16 +54,16 @@ class PhotoRecipeStore {
   }
 
   Mono<RecipeIndex> exact(final long owner, final String fingerprint) {
-    return index.find(owner, fingerprint).singleOrEmpty();
+    return index.exact(owner, PhotoRecipe.VERSION, fingerprint);
   }
 
   Mono<List<RecipeIndex>> templates(final long owner) {
-    return index.find(owner, null).collectList();
+    return index.templates(owner, PhotoRecipe.VERSION).collectList();
   }
 
   Mono<PhotoRecipe> load(final long owner, final RecipeIndex entry, final Mode mode) {
     return files
-        .read(owner, entry.getFile())
+        .read(owner, entry.file())
         .publishOn(Schedulers.boundedElastic())
         .mapNotNull(bytes -> unpack(bytes, entry, mode));
   }
@@ -78,7 +81,7 @@ class PhotoRecipeStore {
                   DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
                   DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
               .readValue(plain);
-      if (recipe.mode() != mode || !entry.getFingerprint().equals(recipe.fingerprint())) {
+      if (recipe.mode() != mode || !entry.fingerprint().equals(recipe.fingerprint())) {
         throw new IOException("Сценарий другого снимка");
       }
       return recipe;
@@ -90,13 +93,21 @@ class PhotoRecipeStore {
     return Mono.fromCallable(() -> pack(recipe))
         .subscribeOn(Schedulers.boundedElastic())
         .flatMap(bytes -> files.write(owner, PREFIX, ".json.gz", "application/gzip", bytes))
-        .flatMap(
-            file ->
-                index.save(
-                    owner,
-                    new RecipeIndex(
-                        file, recipe.fingerprint(), signature, recipe.steps().getFirst().kind()),
-                    CAPACITY));
+        .flatMap(file -> publish(file, recipe, signature));
+  }
+
+  /** Файл сохраняется в MinIO до блокировки. Транзакция затрагивает только индекс и привязку файла. */
+  private Mono<Void> publish(final StoredFile file, final PhotoRecipe recipe, final String signature) {
+    final long owner = file.ownerId();
+    final var entry = new RecipeIndex(
+        file, PhotoRecipe.VERSION, recipe.fingerprint(),
+        signature == null || signature.isEmpty() ? null : signature, recipe.steps().getFirst().kind());
+    return index.lock(owner)
+        .then(index.trim(owner, entry.version(), entry.fingerprint(), CAPACITY - 1))
+        .then(files.retain(owner, file))
+        .then(index.save(entry))
+        .then()
+        .as(tx::transactional);
   }
 
   private byte[] pack(final PhotoRecipe recipe) throws IOException {

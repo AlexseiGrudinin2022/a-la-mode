@@ -72,17 +72,19 @@ def compare():
         user.call("openapi", status=status)
     assert user.http.post(BASE + "items", headers={"X-CSRF-TOKEN": "invalid"}, timeout=10).status_code == 403
     REPORT["accounts"] = "registration, CSRF, live roles, restrictions"
-    conf = user.call("config")
     settings = admin.call("admin/settings")["settings"]
     admin.call("admin/settings", "PUT", settings)
     admin.call("admin/settings", "PUT", settings, 409)
     conf = user.call("config")
-    assert not user.call("categories", "PUT", {
-        "inherited": False, "version": conf["folderVersion"], "categories": conf["categories"]
-    })["inherited"]
+    personal = {"inherited": False, "version": conf["folderVersion"], "categories": conf["categories"]}
+    folders = user.call("categories", "PUT", personal)
+    assert not folders["inherited"]
+    user.call("categories", "PUT", personal, 409)
     REPORT["events"] = [item["id"] for item in conf["occasions"]]
     demo = user.call("items?demo=true")
     assert demo["total"] == 12
+    page = user.call("items?demo=true&page=1&size=3")
+    assert page["total"] == demo["total"] and page["items"] == demo["items"][3:6]
     REPORT["demo"] = sorted(x["kind"] for x in demo["items"])
     weather = user.call("weather", "POST", {"city": "Москва", "offline": True, "offset": 180})
     assert weather["temperature"] is not None
@@ -131,6 +133,12 @@ def compare():
     assert user.call("items?demo=false")["total"] == 0
     a, b = user.call("items/batch", "POST", {"items": [edit, dict(edit, draft=repeat["draft"])]})
     garment, photo = "items/" + str(a["id"]), "photos/" + a["photoId"]
+    category = next(c for c in folders["categories"] if "JEANS" in c["kinds"])
+    assigned = user.call(garment, "PUT", dict(edit, draft=None, categoryId=category["id"]))
+    assert assigned["categoryId"] == category["id"]
+    remaining = [c for c in folders["categories"] if c != category]
+    user.call("categories", "PUT", dict(folders, categories=remaining))
+    assert all(not item.get("categoryId") for item in user.call("items?demo=false")["items"])
     assert user.call(garment + "/favorite?value=true", "PUT")["favorite"]
     literal = "O'Neil & <b>джинсы</b>"
     assert user.call(garment, "PUT", dict(edit, draft=None, name=literal))["name"] == literal

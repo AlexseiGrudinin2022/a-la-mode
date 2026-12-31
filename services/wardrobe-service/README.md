@@ -11,6 +11,13 @@
 
 ## Данные
 
-В схеме wardrobe находятся garments, folders и operations. Удаление вещи передаётся по журналу событий в media-service и outfit-service.
+Схема `wardrobe` хранит вещи в `garments`, категории в `folders` и операции импорта в `operations`.
+Удаление вещи передаётся по журналу событий в media-service и outfit-service.
+
+- [GarmentRepository](src/main/java/ru/lookbook/repository/GarmentRepository.java) ограничивает выборку владельцем. Для страницы с новыми вещами используется индекс `wardrobe_page`, для повторного импорта предусмотрен `garments_import_results`. Подсчёт пропускается, если прочитаны все вещи или первая страница заполнена лишь частично.
+- [FolderRepository](src/main/java/ru/lookbook/repository/FolderRepository.java) использует `@Version`. При одновременных правках последующая запись отклоняется с кодом 409. Снятие удалённых категорий со всех вещей проходит в той же транзакции.
+- [OperationRepository](src/main/java/ru/lookbook/repository/OperationRepository.java) находит уже завершённый импорт по владельцу и ключу запроса. Для фоновых повторов PostgreSQL распределяет ожидающие операции между обработчиками с помощью `SKIP LOCKED`.
+
+Обычные запросы строит Spring Data R2DBC. В `@Query` оставлены блокировки, атомарные изменения с возвратом результата и пакетное обновление категорий.
 
 [Карта сервисов](../../TODO.md#карта-сервисов) · [Запуск](../../README.md) · [Доступ и проверки](../../SECURITY.md)

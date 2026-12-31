@@ -150,7 +150,10 @@ export function Closet({ items, fav, clearFav, edit, generate, toggle }: Props) 
   const [filters, open] = useState(false)
   const groups = [{ id: '', name: 'Все вещи', icon: '' }, ...cfg.categories]
   const catalog = useMemo(() => indexCatalog(cfg), [cfg])
-  const results = visible(items, catalog, group, query, fav, filter)
+  const results = useMemo(
+    () => visible(items, catalog, group, query, fav, filter),
+    [items, catalog, group, query, fav, filter],
+  )
   const changed = Object.keys(initial).some((k) => filter[k as keyof Filter] !== initial[k as keyof Filter])
   const reset = () => {
     clearFav()

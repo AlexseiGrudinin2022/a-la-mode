@@ -11,7 +11,7 @@
   <dependencies>
     <dependency><groupId>ru.lookbook</groupId><artifactId>web-starter</artifactId></dependency>
     <dependency><groupId>ru.lookbook</groupId><artifactId>weather-api</artifactId></dependency>
-    <dependency><groupId>org.jsoup</groupId><artifactId>jsoup</artifactId><version>1.24.1</version></dependency>
+    <dependency><groupId>org.jsoup</groupId><artifactId>jsoup</artifactId></dependency>
   </dependencies>
   <build>
     <finalName>app</finalName>
@@ -31,18 +31,10 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
-        <configuration>
-          <excludes>
-            <exclude>
-              <groupId>org.projectlombok</groupId>
-              <artifactId>lombok</artifactId>
-            </exclude>
-          </excludes>
-        </configuration>
       </plugin>
     </plugins>
   </build>
-<profiles>
+  <profiles>
     <profile>
       <id>prepare-climate</id>
       <activation>

@@ -4,6 +4,7 @@
 
 ## Основные классы
 
+- [OutfitService](src/main/java/ru/lookbook/service/OutfitService.java) загружает гардероб один раз на запрос сохранённых образов. Для пустого списка обращение к гардеробу не требуется.
 - [SettingsService](src/main/java/ru/lookbook/service/SettingsService.java) проверяет версию настроек, список пользователей и параметры погоды.
 - [OutfitSelectionService](src/main/java/ru/lookbook/service/OutfitSelectionService.java) выбирает вещи гардероба.
 - [OutfitHarmony](src/main/java/ru/lookbook/service/OutfitHarmony.java) оценивает сочетания оттенков и стилей.
@@ -13,6 +14,6 @@
 
 ## Данные
 
-Схема outfit содержит настройки, образы и сведения об удалённых вещах. Подбор не ждёт ответа внешних магазинов.
+Схема outfit содержит настройки, образы и сведения об удалённых вещах. Подбор не ждёт ответа внешних магазинов. Spring Data R2DBC проверяет ревизию настроек через `@Version`. Сохранение образа и обработка удаления вещи синхронизируются по владельцу. Для очистки связанных комплектов используется GIN-индекс `look_items`.
 
 [Карта сервисов](../../TODO.md#карта-сервисов) · [Запуск](../../README.md) · [Доступ и проверки](../../SECURITY.md)
